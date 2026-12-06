@@ -19,7 +19,7 @@ const COMPARISON_FAQS: BlogFaqItem[] = [
   {
     question: "What markets and currencies does SwingTradingLog support?",
     answer:
-      "The journal supports equities, options, crypto, and forex with multi-currency display (INR, USD, EUR, GBP, CAD). Listing market and session logic adapts daily P&L and overnight risk for NSE, US, and other major markets.",
+      "The journal supports stocks and options with multi-currency display (INR, USD, EUR, GBP, CAD). Listing market and session logic adapts daily P&L and overnight risk for NSE, US, and other major markets.",
   },
   {
     question: "Where is the risk calculator?",

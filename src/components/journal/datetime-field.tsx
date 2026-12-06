@@ -6,6 +6,7 @@ import { CalendarIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Label } from "@/components/ui/label";
+import { TradeFieldLabel } from "@/components/journal/trade-form-field";
 import {
   Popover,
   PopoverContent,
@@ -139,8 +140,8 @@ export function DateTimeField({
   }
 
   return (
-    <div className={cn("space-y-1.5", className)}>
-      <Label>{label}</Label>
+    <div className={cn("space-y-1", className)}>
+      <TradeFieldLabel>{label}</TradeFieldLabel>
       <Popover
         open={disabled ? false : open}
         onOpenChange={(next) => {
@@ -154,7 +155,7 @@ export function DateTimeField({
               variant="outline"
               disabled={disabled}
               className={cn(
-                "h-10 w-full justify-start gap-2 border-border bg-background font-normal",
+                "h-9 w-full justify-start gap-2 border-border bg-background font-normal",
                 disabled && "cursor-not-allowed opacity-60"
               )}
             />

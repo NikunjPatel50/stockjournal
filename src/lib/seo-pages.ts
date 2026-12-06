@@ -41,12 +41,14 @@ export type SeoPageConfig = {
 export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
   home: {
     path: "/",
-    title: "Free Trading Journal App | Best Online Stock Trading Log | SwingTradingLog",
+    title: "Free Swing Trading Journal for Stocks & Options | SwingTradingLog",
     description:
-      "Free trading journal and trading journal app for stock, day, and swing traders. Better than a trading journal PDF: online analytics, CSV export, gap risk, and dashboard P&L. No credit card.",
+      "A free swing trading journal for stocks and options. Track P&L, overnight gap risk, and closed-trade backups. No credit card needed.",
     keywords: [
       "trading journal",
       "free trading journal",
+      "option trading journal",
+      "free option trading journal",
       "trading journal free",
       "trading journal pdf",
       "best trading journal",
@@ -63,28 +65,26 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
   },
   features: {
     path: "/features",
-    title: "Trading Journal App Features | Charts, Journal & Analytics | SwingTradingLog",
+    title: "Features for Stocks & Options",
     description:
-      "Trading app features for stock trading, option trading, and forex: journal with trading chart screenshots, dashboard analytics, overnight gap exposure, goals, and CSV export — all free.",
+      "See what ships free: trade logging with chart screenshots, dashboard P&L, overnight gap risk, shareable closed-trade cards, CSV export, and JSON backup.",
     keywords: [
       "trading app",
       "trading journal features",
       "trading chart",
       "stock trading journal",
       "option trading journal",
-      "forex trading journal",
       "dashboard analytics",
       "overnight gap risk",
       "online trading tools",
       "SwingTradingLog",
     ],
-    absoluteTitle: true,
   },
   preview: {
     path: "/preview",
-    title: "Trading Dashboard Preview | Charts & P&L Analytics | SwingTradingLog",
+    title: "App Preview",
     description:
-      "Preview the SwingTradingLog trading app: stock trading dashboard, equity curve, weekly P&L, trading charts, journal, and goals before you sign up free.",
+      "Preview the SwingTradingLog dashboard, equity curve, weekly P&L, journal, and goals before you create a free account.",
     keywords: [
       "trading app preview",
       "trading chart",
@@ -95,13 +95,12 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
       "online trading journal demo",
       "SwingTradingLog demo",
     ],
-    absoluteTitle: true,
   },
   pricing: {
     path: "/pricing",
-    title: "Pricing | Free Trading Journal — No Credit Card | SwingTradingLog",
+    title: "Free Pricing, No Credit Card",
     description:
-      "SwingTradingLog is a free trading journal and trading journal app: full dashboard, stock trading journal, day trading logs, analytics, CSV export, and backup. Better than a trading journal PDF template.",
+      "SwingTradingLog is free: dashboard P&L, journal, overnight gap risk, CSV export, JSON backup, and shareable closed-trade cards. No credit card required.",
     keywords: [
       "free trading journal",
       "trading journal free",
@@ -112,11 +111,10 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
       "no credit card",
       "SwingTradingLog pricing",
     ],
-    absoluteTitle: true,
   },
   roadmap: {
     path: "/roadmap",
-    title: "Product Roadmap | SwingTradingLog",
+    title: "Product Roadmap",
     description:
       "See what’s shipped in SwingTradingLog and what we’re building next: live quotes, risk calculator, mobile apps, and broker integrations.",
     keywords: [
@@ -125,15 +123,16 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
       "trading journal updates",
       "upcoming features",
     ],
-    absoluteTitle: true,
   },
   faq: {
     path: "/faq",
-    title: "FAQ | Free Trading Journal App & PDF Export | SwingTradingLog",
+    title: "FAQ",
     description:
-      "Trading journal FAQ: free online journal vs PDF templates, best trading journal features, stock and day trading logs, CSV export, and trading journal app support.",
+      "Answers about the free swing trading journal and option trading journal: assets supported, CSV and JSON backup, overnight gap risk, share cards, and what you get at sign-up.",
     keywords: [
       "trading journal pdf",
+      "free option trading journal",
+      "option trading journal",
       "best trading journal",
       "free trading journal",
       "trading journal free",
@@ -143,13 +142,12 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
       "online trading journal",
       "SwingTradingLog help",
     ],
-    absoluteTitle: true,
   },
   login: {
     path: "/login",
     title: "Sign in",
     description:
-      "Sign in to your free SwingTradingLog trading journal — track trades, analytics, and goals.",
+      "Sign in to your free SwingTradingLog trading journal. Track trades, analytics, and goals.",
     keywords: [
       "sign in",
       "login",
@@ -161,9 +159,9 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
   },
   blog: {
     path: "/blog",
-    title: "Swing Trading Blog | Strategy, Stocks & Day Trading Tips | SwingTradingLog",
+    title: "Swing Trading Blog",
     description:
-      "Swing trading strategy guides, stocks for swing trading, day trading vs swing, forex and option trading journals, risk management, and weekly review habits. Free articles from SwingTradingLog.",
+      "Guides on swing trading, a free option trading journal, journals vs spreadsheets, risk, and weekly review. Written for traders using a free trade log.",
     keywords: [
       "what is swing trading",
       "swing trading strategy",
@@ -171,20 +169,21 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
       "stocks for swing trading",
       "day trading",
       "intraday trading",
-      "forex trading",
       "option trading",
+      "free option trading journal",
+      "options trading journal",
       "swing trading blog",
       "trading journal tips",
       "SwingTradingLog",
     ],
-    absoluteTitle: true,
   },
   tradingGuides: {
     path: "/trading-guides",
-    title: "Trading Guides for Swing Traders | Free Resources | SwingTradingLog",
+    title: "Trading Guides",
     description:
-      "Free swing trading guides: journal setup, risk management, and performance review workflows. Practical resources from SwingTradingLog.",
+      "Free swing trading guides: option trading journal setup, risk management, and performance review workflows from SwingTradingLog.",
     keywords: [
+      "free option trading journal",
       "swing trading guides",
       "trading journal setup",
       "risk management",
@@ -193,14 +192,12 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
       "swing trading resources",
       "SwingTradingLog",
     ],
-    absoluteTitle: true,
-    noIndex: true,
   },
   riskCalculator: {
     path: "/risk-calculator",
-    title: "Position Size Calculator | Risk Management Tool | SwingTradingLog",
+    title: "Position Size Calculator",
     description:
-      "Free position size calculator for swing traders. Size trades by risk, stop loss, and account size — built into SwingTradingLog.",
+      "Free position size calculator for swing traders. Size trades by risk, stop loss, and account size.",
     keywords: [
       "position size calculator",
       "risk calculator",
@@ -210,26 +207,23 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
       "trade sizing",
       "SwingTradingLog",
     ],
-    absoluteTitle: true,
-    noIndex: true,
   },
   changelog: {
     path: "/changelog",
-    title: "SwingTradingLog Changelog | Latest Updates & Features",
+    title: "Changelog",
     description:
-      "See what's new in SwingTradingLog: journal updates, dashboard analytics, and feature releases for your free trading journal.",
+      "See what's new in SwingTradingLog: journal updates, dashboard analytics, and feature releases.",
     keywords: [
       "SwingTradingLog changelog",
       "product updates",
       "trading journal features",
       "release notes",
     ],
-    absoluteTitle: true,
     noIndex: true,
   },
   privacy: {
     path: "/privacy",
-    title: "Privacy Policy | SwingTradingLog",
+    title: "Privacy Policy",
     description:
       "How SwingTradingLog collects, uses, and protects your account and journal data.",
     keywords: [
@@ -238,11 +232,10 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
       "trading journal privacy",
       "SwingTradingLog",
     ],
-    absoluteTitle: true,
   },
   terms: {
     path: "/terms",
-    title: "Terms of Service | SwingTradingLog",
+    title: "Terms of Service",
     description:
       "Terms for using the SwingTradingLog trading journal and related services.",
     keywords: [
@@ -251,13 +244,12 @@ export const SEO_PAGES: Record<SeoPageId, SeoPageConfig> = {
       "trading journal terms",
       "SwingTradingLog",
     ],
-    absoluteTitle: true,
   },
   dashboard: {
     path: "/dashboard",
     title: "Dashboard",
     description:
-      "Trading performance dashboard — KPIs, equity curve, overnight exposure, and P&L.",
+      "Trading performance dashboard: KPIs, equity curve, overnight exposure, and P&L.",
     keywords: [
       "trading dashboard",
       "P&L dashboard",
@@ -404,12 +396,31 @@ export function getSeoMetadata(
   });
 }
 
+function titleWithoutBrand(title: string) {
+  return title.replace(/\s*[|·]\s*SwingTradingLog\s*$/i, "").trim();
+}
+
 export function getBlogPostMetadata(post: BlogPost): Metadata {
-  return buildPageMetadata({
-    title: post.seo?.metaTitle ?? `${post.title} | SwingTradingLog`,
-    description: post.seo?.metaDescription ?? post.description,
-    path: `/blog/${post.slug}`,
-    absoluteTitle: true,
+  const title = titleWithoutBrand(post.seo?.metaTitle ?? post.title);
+  const description = post.seo?.metaDescription ?? post.description;
+  const path = `/blog/${post.slug}`;
+  const metadata = buildPageMetadata({
+    title,
+    description,
+    path,
     image: absoluteUrl(post.coverImage.src),
   });
+
+  return {
+    ...metadata,
+    keywords: post.seo?.keywords,
+    openGraph: {
+      ...metadata.openGraph,
+      type: "article",
+      publishedTime: post.publishedAt,
+      modifiedTime: post.publishedAt,
+      authors: ["SwingTradingLog"],
+      tags: post.tags,
+    },
+  };
 }

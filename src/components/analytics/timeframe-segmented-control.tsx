@@ -34,15 +34,11 @@ export function TimeframeSegmentedControl({
     >
       <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-max sm:flex-nowrap sm:gap-2">
         <TabsList
+          variant="pill"
           className={cn(
-            "flex h-auto! w-full flex-wrap items-center justify-start gap-0.5",
-            "group-data-horizontal/tabs:h-auto!",
-            "sm:inline-flex sm:w-max sm:flex-none sm:flex-nowrap",
-            compact
-              ? "p-0.5 sm:h-9 sm:group-data-horizontal/tabs:h-9"
-              : "p-1 sm:h-10 sm:group-data-horizontal/tabs:h-10",
-            "rounded-lg border border-border/70 bg-background/70",
-            "shadow-none dark:bg-background/40"
+            "h-auto w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto",
+            "sm:w-max sm:flex-nowrap",
+            compact && "h-8 p-0.5 group-data-horizontal/tabs:h-8"
           )}
         >
           {DASHBOARD_TIMEFRAME_OPTIONS.map((tf) => (
@@ -50,21 +46,8 @@ export function TimeframeSegmentedControl({
               key={tf.value}
               value={tf.value}
               className={cn(
-                "flex-none rounded-md border border-transparent py-0 shadow-none transition-colors",
-                compact
-                  ? "h-7 px-2 text-[10px]"
-                  : "h-8 px-2 text-[11px] sm:px-3 sm:text-xs",
-                "font-medium tracking-wide text-muted-foreground",
-                "hover:bg-background/60 hover:text-foreground",
-                "focus-visible:ring-1 focus-visible:ring-ring/50 focus-visible:ring-offset-0",
                 "after:hidden",
-                "group-data-[variant=default]/tabs-list:data-active:ring-0",
-                "group-data-[variant=default]/tabs-list:data-active:shadow-none",
-                "data-active:border-primary/25 data-active:bg-primary/15",
-                "data-active:font-semibold data-active:text-primary",
-                "data-active:shadow-none",
-                "dark:data-active:border-primary/30 dark:data-active:bg-primary/20",
-                "dark:data-active:text-primary"
+                compact ? "h-6 px-2.5 text-[10px]" : "px-3"
               )}
             >
               <span className="whitespace-nowrap">{tf.label}</span>

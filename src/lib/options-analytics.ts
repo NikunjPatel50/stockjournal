@@ -105,11 +105,15 @@ function rangeStart(range: OptionsAnalyticsRange, now: Date): Date | null {
 
 function toAnalyticsTrade(
   position: OptionsPositionView,
-  openMark: { pnl: number; now: Date } | null
+  pnl: number,
+  open: boolean,
+  now: Date
 ): ClosedOptionsTrade {
   const trade = position.source;
   const entry = parseISO(position.entryDate);
-  const exit = openMark ? openMark.now : parseISO(position.exitDate || position.entryDate);
+  const exit = open
+    ? now
+    : parseISO(position.exitDate || position.entryDate);
   const payoff = trade.optionsMeta?.payoff;
   const maxProfit =
     payoff?.maxProfit != null && !payoff.maxProfitUnlimited && payoff.maxProfit > 0
@@ -121,22 +125,21 @@ function toAnalyticsTrade(
       : null;
   const risk = maxLoss ?? (position.maxRisk && position.maxRisk > 0 ? position.maxRisk : null);
   const expiry = position.expiry ? parseISO(position.expiry) : null;
-  const pnl = openMark ? openMark.pnl : position.pnl;
 
   return {
     position,
-    open: openMark != null,
+    open,
     pnl,
-    win: pnl > 0,
+    win: pnl > 0.5,
     exit,
     credit: position.direction === "Short",
     dteAtEntry: expiry ? Math.max(0, differenceInCalendarDays(expiry, entry)) : null,
     daysHeld: Math.max(0, differenceInCalendarDays(exit, entry)),
-    capture: pnl > 0 && maxProfit ? Math.min(100, (pnl / maxProfit) * 100) : null,
-    lossUsed: pnl < 0 && maxLoss ? Math.min(100, (Math.abs(pnl) / maxLoss) * 100) : null,
+    capture: pnl > 0.5 && maxProfit ? Math.min(100, (pnl / maxProfit) * 100) : null,
+    lossUsed: pnl < -0.5 && maxLoss ? Math.min(100, (Math.abs(pnl) / maxLoss) * 100) : null,
     risk,
     heldToExpiry:
-      openMark || !expiry ? null : differenceInCalendarDays(expiry, exit) <= 0,
+      open || !expiry ? null : differenceInCalendarDays(expiry, exit) <= 0,
   };
 }
 
@@ -176,32 +179,36 @@ function breakdown(
 }
 
 function computeKpis(trades: ClosedOptionsTrade[], equity: EquityPoint[]): OptionsKpis {
-  const winners = trades.filter((t) => t.pnl > 0);
-  const losers = trades.filter((t) => t.pnl < 0);
+  // Win and loss sizes are booked results. A live mark on an open trade is not a loss yet.
+  const settled = trades.filter((t) => !t.open);
+  const winners = settled.filter((t) => t.win);
+  const losers = settled.filter((t) => t.pnl < -0.5);
   const gross = winners.reduce((s, t) => s + t.pnl, 0);
   const loss = Math.abs(losers.reduce((s, t) => s + t.pnl, 0));
-  const netPnl = trades.reduce((s, t) => s + t.pnl, 0);
   const avgWin = winners.length ? gross / winners.length : 0;
   const avgLoss = losers.length ? loss / losers.length : 0;
-  const withRisk = trades.filter((t) => t.risk != null);
-  const riskSum = withRisk.reduce((s, t) => s + (t.risk ?? 0), 0);
-  const captures = trades.map((t) => t.capture).filter((c): c is number => c != null);
   const dtes = trades.map((t) => t.dteAtEntry).filter((d): d is number => d != null);
 
   const openList = trades.filter((t) => t.open);
   const unrealizedPnl = openList.reduce((s, t) => s + t.pnl, 0);
+  const realizedPnl = settled.reduce((s, t) => s + t.pnl, 0);
+  const settledRisk = settled.filter((t) => t.risk != null);
+  const settledRiskSum = settledRisk.reduce((s, t) => s + (t.risk ?? 0), 0);
+  const settledCaptures = settled
+    .map((t) => t.capture)
+    .filter((c): c is number => c != null);
 
   return {
     trades: trades.length,
     openTrades: openList.length,
-    realizedPnl: netPnl - unrealizedPnl,
+    realizedPnl,
     unrealizedPnl,
-    netPnl,
-    winRate: trades.length ? (winners.length / trades.length) * 100 : 0,
+    netPnl: realizedPnl + unrealizedPnl,
+    winRate: settled.length ? (winners.length / settled.length) * 100 : 0,
     wins: winners.length,
     losses: losers.length,
     profitFactor: loss === 0 ? (gross > 0 ? Infinity : 0) : gross / loss,
-    expectancy: trades.length ? netPnl / trades.length : 0,
+    expectancy: settled.length ? realizedPnl / settled.length : 0,
     avgWin,
     avgLoss,
     breakevenWinRate:
@@ -211,9 +218,11 @@ function computeKpis(trades: ClosedOptionsTrade[], equity: EquityPoint[]): Optio
     currentDrawdown: equity[equity.length - 1]?.drawdown ?? 0,
     largestLoss: losers.reduce((m, t) => Math.min(m, t.pnl), 0),
     returnOnRisk:
-      riskSum > 0 ? (withRisk.reduce((s, t) => s + t.pnl, 0) / riskSum) * 100 : null,
-    avgCapture: captures.length
-      ? captures.reduce((a, b) => a + b, 0) / captures.length
+      settledRiskSum > 0
+        ? (settledRisk.reduce((s, t) => s + t.pnl, 0) / settledRiskSum) * 100
+        : null,
+    avgCapture: settledCaptures.length
+      ? settledCaptures.reduce((a, b) => a + b, 0) / settledCaptures.length
       : null,
     avgDaysHeld: trades.length
       ? trades.reduce((s, t) => s + t.daysHeld, 0) / trades.length
@@ -292,7 +301,7 @@ function buildInsights(
         cushion >= 0
           ? `Win rate is ${Math.round(cushion)} pts above break-even`
           : `Win rate is ${Math.round(-cushion)} pts below break-even`,
-      detail: `Your average loss is ${(kpis.avgLoss / kpis.avgWin).toFixed(1)}× your average win, so you need ${pct(kpis.breakevenWinRate)} winners to break even. You are at ${pct(kpis.winRate)}.`,
+      detail: `Your average win is ${(kpis.avgWin / kpis.avgLoss).toFixed(1)}× your average loss, so you need ${pct(kpis.breakevenWinRate)} winners to break even. You are at ${pct(kpis.winRate)}.`,
     });
   }
 
@@ -366,35 +375,43 @@ export function buildOptionsAnalytics(
   positions: OptionsPositionView[],
   range: OptionsAnalyticsRange,
   money: (v: number) => string,
-  /** Live P&L for open positions; omit to analyse closed trades only. */
-  openPnl: ((position: OptionsPositionView) => number) | null,
+  /** Live or corrected P&L. Open trades with a null mark are skipped. */
+  markPnl: ((position: OptionsPositionView) => number | null) | null,
   now = new Date()
 ): OptionsAnalytics {
   const start = rangeStart(range, now);
   const trades = positions
-    .filter((p) => p.status !== "Open" || openPnl != null)
-    .map((p) =>
-      toAnalyticsTrade(
-        p,
-        p.status === "Open" && openPnl ? { pnl: openPnl(p), now } : null
-      )
-    )
+    .map((p) => {
+      const open = p.status === "Open";
+      const marked = markPnl ? markPnl(p) : null;
+      if (open) {
+        if (markPnl == null || marked == null || !Number.isFinite(marked)) {
+          return null;
+        }
+        return toAnalyticsTrade(p, marked, true, now);
+      }
+      const pnl =
+        marked != null && Number.isFinite(marked) ? marked : p.pnl;
+      return toAnalyticsTrade(p, pnl, false, now);
+    })
+    .filter((t): t is ClosedOptionsTrade => t != null)
     .filter((t) => !start || t.exit >= start);
 
   const equity = equityCurve(trades);
   const kpis = computeKpis(trades, equity);
+  const closed = trades.filter((t) => !t.open);
 
-  const byStrategy = breakdown(trades, (t) => ({
+  const byStrategy = breakdown(closed, (t) => ({
     key: t.position.strategyCategory,
     label: STRATEGY_LABEL.get(t.position.strategyCategory) ?? "Other",
   }));
-  const byStyle = breakdown(trades, (t) =>
+  const byStyle = breakdown(closed, (t) =>
     t.credit
       ? { key: "credit", label: "Credit Trades" }
       : { key: "debit", label: "Debit Trades" }
   );
   const byDte = breakdown(
-    trades,
+    closed,
     (t) => {
       if (t.dteAtEntry == null) return null;
       const b = DTE_BUCKETS.find((x) => t.dteAtEntry! >= x.min && t.dteAtEntry! <= x.max);
@@ -402,12 +419,12 @@ export function buildOptionsAnalytics(
     },
     DTE_BUCKETS.map((b) => b.key)
   );
-  const byUnderlying = breakdown(trades, (t) => ({
+  const byUnderlying = breakdown(closed, (t) => ({
     key: t.position.underlying,
     label: t.position.underlying,
   }));
   const byWeekday = breakdown(
-    trades,
+    closed,
     (t) => {
       const day = parseISO(t.position.entryDate).getDay();
       if (day === 0 || day === 6) return null;
@@ -415,7 +432,7 @@ export function buildOptionsAnalytics(
     },
     WEEKDAYS
   );
-  const mgmt = breakdown(trades, (t) =>
+  const mgmt = breakdown(closed, (t) =>
     t.heldToExpiry == null
       ? null
       : t.heldToExpiry
@@ -430,7 +447,7 @@ export function buildOptionsAnalytics(
     { label: "75%+", min: 75, max: 101 },
   ].map((b) => ({
     label: b.label,
-    count: trades.filter((t) => t.capture != null && t.capture >= b.min && t.capture < b.max)
+    count: closed.filter((t) => t.capture != null && t.capture >= b.min && t.capture < b.max)
       .length,
   }));
 

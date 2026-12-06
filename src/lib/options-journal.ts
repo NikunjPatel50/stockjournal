@@ -10,7 +10,13 @@ import type { AnalyticsTimeframe } from "@/lib/analytics";
 import { getAnalyticsTimeframeRange } from "@/lib/analytics";
 import { normalizeListingMarket } from "@/lib/equity-listing-markets";
 import type { JournalTrade } from "@/lib/journal-types";
-import { sharesPerOptionLot } from "@/lib/nse-fo-lot-size";
+import { optionsEntryNetCash } from "@/lib/options-entry-cash";
+import { withReconciledVerticalStrikes } from "@/lib/options-vertical-strikes";
+import {
+  optionUnderlyingSymbol,
+  optionsLotCount,
+  sharesPerOptionLot,
+} from "@/lib/nse-fo-lot-size";
 
 export type OptionsStatusTab = "all" | "open" | "closed";
 
@@ -63,6 +69,71 @@ export function emptyOptionsJournalFilters(): OptionsJournalFilters {
     statusTab: "all",
     strategyCategory: "all",
   };
+}
+
+export type OptionsTimeframeFilters = Pick<
+  OptionsJournalFilters,
+  "timeframe" | "customFrom" | "customTo"
+>;
+
+function periodRangeIncludesToday(
+  from: Date | undefined,
+  to: Date | undefined,
+  now: Date
+): boolean {
+  if (!from && !to) return true;
+  const todayStart = startOfDay(now);
+  const periodStart = from ? startOfDay(from) : null;
+  const periodEnd = to ? endOfDay(to) : endOfDay(now);
+  if (isBefore(periodEnd, todayStart)) return false;
+  if (periodStart && isAfter(periodStart, endOfDay(now))) return false;
+  return true;
+}
+
+/** True when the selected range includes the current calendar session (live desk). */
+export function analyticsPeriodIncludesToday(
+  filters: OptionsTimeframeFilters,
+  now = new Date()
+): boolean {
+  const { from, to } = getAnalyticsTimeframeRange(filters, now);
+  return periodRangeIncludesToday(from, to, now);
+}
+
+function optionsPositionMatchesTimeframe(
+  position: OptionsPositionView,
+  from: Date | undefined,
+  to: Date | undefined,
+  now: Date
+): boolean {
+  if (!from && !to) return true;
+
+  if (position.status === "Open") {
+    if (periodRangeIncludesToday(from, to, now)) {
+      return true;
+    }
+    const entry = parseISO(position.entryDate);
+    if (from && isBefore(entry, startOfDay(from))) return false;
+    if (to && isAfter(entry, endOfDay(to))) return false;
+    return true;
+  }
+
+  const exited = parseISO(position.exitDate || position.entryDate);
+  if (from && isBefore(exited, startOfDay(from))) return false;
+  if (to && isAfter(exited, endOfDay(to))) return false;
+  return true;
+}
+
+/** Closed / assigned trades whose exit falls in the analytics timeframe. */
+export function filterOptionsClosedByTimeframe(
+  positions: OptionsPositionView[],
+  filters: OptionsTimeframeFilters,
+  now = new Date()
+): OptionsPositionView[] {
+  const { from, to } = getAnalyticsTimeframeRange(filters, now);
+  return positions.filter((position) => {
+    if (position.status === "Open") return false;
+    return optionsPositionMatchesTimeframe(position, from, to, now);
+  });
 }
 
 export type OptionsLegSide = "Long" | "Short";
@@ -172,22 +243,28 @@ function inferLegType(strategy: string, direction: JournalTrade["direction"]) {
  * each leg's premium change times its quantity and lot size.
  */
 export function optionsBookedPnl(trade: JournalTrade): number {
+  if (trade.optionsMeta?.exitMarked && Number.isFinite(trade.pnl)) {
+    return trade.pnl;
+  }
   const lot =
     sharesPerOptionLot(
-      trade.ticker,
+      optionUnderlyingSymbol(trade.ticker, {
+        spot: trade.optionsMeta?.spotAtEntry,
+        strikes: (trade.optionsMeta?.legs ?? []).map((leg) => leg.strike),
+      }),
       normalizeListingMarket(trade.listingMarket ?? "IN_NSE")
     ) || 1;
   const legs = trade.optionsMeta?.legs ?? [];
   if (legs.length > 0 && legs.every((leg) => leg.exitPremium > 0)) {
     const total = legs.reduce((sum, leg) => {
-      const shares = leg.quantity * lot;
+      const shares = optionsLotCount(leg.quantity, lot) * lot;
       const signed = leg.side === "Short" ? -1 : 1;
       return sum + (leg.exitPremium - leg.entryPremium) * shares * signed;
     }, 0);
     return Math.round(total * 100) / 100;
   }
 
-  const scale = lot * Math.max(1, trade.quantity);
+  const scale = lot * Math.max(1, optionsLotCount(trade.quantity, lot));
   const exit = trade.exitPrice > 0 ? trade.exitPrice : trade.entryPrice;
   const perShare =
     trade.direction === "Short"
@@ -197,7 +274,7 @@ export function optionsBookedPnl(trade: JournalTrade): number {
 }
 
 export function optionsPositionFromTrade(raw: JournalTrade): OptionsPositionView {
-  const trade = withCorrectedOptionsDates(raw);
+  const trade = withCorrectedOptionsDates(withReconciledVerticalStrikes(raw));
   const category = classifyOptionsStrategy(trade.strategy);
   const assigned = isAssignedTrade(trade);
   const isOpen = (trade.status ?? "Closed") === "Active" && !assigned;
@@ -206,12 +283,20 @@ export function optionsPositionFromTrade(raw: JournalTrade): OptionsPositionView
     : isOpen
       ? "Open"
       : "Closed";
+  const lot =
+    sharesPerOptionLot(
+      optionUnderlyingSymbol(trade.ticker, {
+        spot: trade.optionsMeta?.spotAtEntry,
+        strikes: (trade.optionsMeta?.legs ?? []).map((leg) => leg.strike),
+      }),
+      normalizeListingMarket(trade.listingMarket ?? "IN_NSE")
+    ) || 1;
 
   const legType = inferLegType(trade.strategy, trade.direction);
-  const netPremium =
-    trade.direction === "Short"
-      ? trade.entryPrice * trade.quantity
-      : -(trade.entryPrice * trade.quantity);
+  const netPremium = optionsEntryNetCash(
+    trade,
+    trade.optionsMeta?.spotAtEntry ?? null
+  );
 
   const legs: OptionsLegView[] = trade.optionsMeta?.legs.length
     ? trade.optionsMeta.legs.map((leg) => ({
@@ -226,7 +311,7 @@ export function optionsPositionFromTrade(raw: JournalTrade): OptionsPositionView
               status === "Open" ? localIsoDate() : undefined
             )
           : null,
-        quantity: leg.quantity,
+        quantity: optionsLotCount(leg.quantity, lot),
         premium: leg.entryPremium,
         exitPremium:
           Number.isFinite(leg.exitPremium) && leg.exitPremium > 0
@@ -327,9 +412,9 @@ export function filterOptionsPositions(
       customFrom: filters.customFrom,
       customTo: filters.customTo,
     });
-    const entry = parseISO(position.entryDate);
-    if (from && isBefore(entry, startOfDay(from))) return false;
-    if (to && isAfter(entry, endOfDay(to))) return false;
+    if (!optionsPositionMatchesTimeframe(position, from, to, new Date())) {
+      return false;
+    }
 
     return true;
   });
@@ -347,11 +432,29 @@ export type OptionsJournalSummary = {
   totalLoss: number;
   winningTrades: number;
   losingTrades: number;
+  /** Average booked win on closed and assigned trades. */
+  avgWin: number;
+  /** Average booked loss (absolute) on closed and assigned trades. */
+  avgLoss: number;
   winRate: number;
   profitFactor: number;
   avgDte: number | null;
   totalFees: number;
 };
+
+/** Overlay live or corrected P&L onto position views without mutating the source. */
+export function withPositionPnl(
+  positions: OptionsPositionView[],
+  pnlOf: (position: OptionsPositionView) => number | null
+): OptionsPositionView[] {
+  return positions.map((position) => {
+    const pnl = pnlOf(position);
+    if (pnl == null || !Number.isFinite(pnl) || pnl === position.pnl) {
+      return position;
+    }
+    return { ...position, pnl };
+  });
+}
 
 export function computeOptionsJournalSummary(
   positions: OptionsPositionView[]
@@ -361,10 +464,10 @@ export function computeOptionsJournalSummary(
   const assigned = positions.filter((p) => p.status === "Assigned");
   const decided = positions.filter((p) => p.status !== "Open");
 
-  const wins = decided.filter((p) => p.pnl > 0).length;
-  const losses = decided.filter((p) => p.pnl < 0);
+  const wins = decided.filter((p) => p.pnl > 0.5).length;
+  const losses = decided.filter((p) => p.pnl < -0.5);
   const grossProfit = decided
-    .filter((p) => p.pnl > 0)
+    .filter((p) => p.pnl > 0.5)
     .reduce((s, p) => s + p.pnl, 0);
   const grossLoss = Math.abs(losses.reduce((s, p) => s + p.pnl, 0));
   const winRate = decided.length ? (wins / decided.length) * 100 : 0;
@@ -389,6 +492,8 @@ export function computeOptionsJournalSummary(
     totalLoss: grossLoss,
     winningTrades: wins,
     losingTrades: losses.length,
+    avgWin: wins ? grossProfit / wins : 0,
+    avgLoss: losses.length ? grossLoss / losses.length : 0,
     winRate,
     profitFactor,
     avgDte,

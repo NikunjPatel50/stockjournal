@@ -58,25 +58,27 @@ export default async function BlogPostPage({ params }: PageProps) {
           { name: post.title, path: `/blog/${post.slug}` },
         ]}
       />
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
-        <Link
-          href="/blog"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          All posts
-        </Link>
+      <main className="px-4 py-10 sm:px-6 sm:py-14">
+        <div className="mx-auto max-w-3xl">
+          <Link
+            href="/blog"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            All posts
+          </Link>
+        </div>
 
-        <header className="mt-6 border-b border-border pb-8">
+        <header className="mx-auto mt-6 max-w-6xl border-b border-border pb-8">
           <div className="overflow-hidden rounded-2xl border border-border">
             <Image
               src={post.coverImage.src}
               alt={post.coverImage.alt}
-              width={1200}
-              height={675}
+              width={1440}
+              height={1100}
               className="h-auto w-full object-cover"
               priority
-              sizes="(max-width: 768px) 100vw, 768px"
+              sizes="(max-width: 1280px) 100vw, 1152px"
             />
           </div>
           {post.coverImage.credit ? (
@@ -84,6 +86,9 @@ export default async function BlogPostPage({ params }: PageProps) {
               {post.coverImage.credit}
             </p>
           ) : null}
+        </header>
+
+        <div className="mx-auto max-w-3xl">
           <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <time dateTime={post.publishedAt}>{published}</time>
             <span>{post.readMinutes} min read</span>
@@ -104,9 +109,29 @@ export default async function BlogPostPage({ params }: PageProps) {
               </span>
             ))}
           </div>
-        </header>
 
         <BlogArticleBody blocks={post.blocks} />
+
+        {post.seo?.internalLinks?.length ? (
+          <nav
+            aria-label="Related reading"
+            className="mt-10 rounded-xl border border-border bg-muted/30 p-5"
+          >
+            <p className="text-sm font-semibold text-foreground">Related reading</p>
+            <ul className="mt-3 space-y-2">
+              {post.seo.internalLinks.map((link) => (
+                <li key={link.path}>
+                  <Link
+                    href={link.path}
+                    className="text-sm font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
 
         <div className="mt-12 flex flex-col items-start gap-3 border-t border-border pt-8 sm:flex-row">
           <Link href="/login">
@@ -117,6 +142,7 @@ export default async function BlogPostPage({ params }: PageProps) {
           <Link href="/blog">
             <Button variant="outline">More articles</Button>
           </Link>
+        </div>
         </div>
       </main>
       <LandingFooter />

@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, Controller } from "react-hook-form";
 import { Upload, X } from "lucide-react";
+import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { SlideToClose } from "@/components/ui/slide-to-close";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +37,12 @@ import {
 } from "@/components/journal/ticker-search-input";
 import { useSettings } from "@/components/settings/settings-provider";
 import { useJournalMarket } from "@/components/journal/journal-market-provider";
+import { useMarketQuotes } from "@/hooks/use-market-quotes";
+import {
+  defaultEquityExchangeForCurrency,
+  normalizeQuoteAssetClass,
+  quoteLookupKey,
+} from "@/lib/eodhd";
 import {
   type AssetClass,
   type JournalDirection,
@@ -153,6 +161,15 @@ const numberField = z
   .transform((v) => (typeof v === "string" ? Number(v) : v))
   .refine((v) => Number.isFinite(v), "Must be a number");
 
+/** Empty stop or target is allowed and stored as 0. */
+const optionalPriceField = z
+  .union([z.number(), z.string(), z.null(), z.undefined()])
+  .transform((v) => {
+    if (v == null || v === "") return 0;
+    return typeof v === "string" ? Number(v) : v;
+  })
+  .refine((v) => Number.isFinite(v) && v >= 0, "Must be a number");
+
 const tradeSchema = z
   .object({
     listingMarket: z.enum(LISTING_MARKET_IDS),
@@ -163,8 +180,8 @@ const tradeSchema = z
     entryPrice: numberField.pipe(z.number().positive()),
     exitPrice: numberField,
     quantity: numberField.pipe(z.number().positive()),
-    stopLoss: numberField.pipe(z.number().positive()),
-    profitTarget: numberField.pipe(z.number().positive()),
+    stopLoss: optionalPriceField,
+    profitTarget: optionalPriceField,
     notes: z.string().optional(),
   })
   .superRefine((data, ctx) => {
@@ -286,6 +303,7 @@ export function AddTradeModal({
 }: AddTradeModalProps) {
   const { settings } = useSettings();
   const { defaultListingMarket, activeCurrency } = useJournalMarket();
+  const { getQuote } = useMarketQuotes();
   const defaultMarket = defaultListingMarket;
   const defaultCapital = useMemo(() => computeCapitalBase(trades), [trades]);
   const [tradeMeta, setTradeMeta] = useState<{
@@ -323,6 +341,7 @@ export function AddTradeModal({
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const tickerInputRef = useRef<TickerSearchInputHandle>(null);
+  const exitSnapshotGen = useRef(0);
   const [screenshotSrc, setScreenshotSrc] = useState("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [screenshotDragActive, setScreenshotDragActive] = useState(false);
@@ -335,6 +354,102 @@ export function AddTradeModal({
   const profitTargetWatch = form.watch("profitTarget");
   const quantityWatch = form.watch("quantity");
   const exitFieldsDisabled = tradeStatus === "Active";
+
+  const [closingTrade, setClosingTrade] = useState(false);
+
+  const resolveLiveExitPrice = useCallback(async (): Promise<number | null> => {
+    const ticker = normalizeEquityTicker(form.getValues("ticker"));
+    if (!ticker) return null;
+
+    const listingMarket = form.getValues("listingMarket");
+    const assetClass = tradeMeta.assetClass;
+    const cached = getQuote({
+      ticker,
+      assetClass,
+      listingMarket,
+    } as JournalTrade);
+
+    let price = cached?.price ?? null;
+    if (price == null || !(price > 0)) {
+      try {
+        const res = await fetch("/api/market-quotes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            symbols: [
+              {
+                ticker,
+                assetClass,
+                listingMarket,
+                entryPrice: Number(form.getValues("entryPrice")) || undefined,
+              },
+            ],
+            currency: activeCurrency,
+            equityExchange: defaultEquityExchangeForCurrency(activeCurrency),
+          }),
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+          quotes?: Record<string, { price: number | null } | null>;
+        };
+        const key = quoteLookupKey(
+          ticker,
+          normalizeQuoteAssetClass(assetClass)
+        );
+        price = data.quotes?.[key]?.price ?? null;
+      } catch {
+        return null;
+      }
+    }
+
+    return price != null && price > 0 ? price : null;
+  }, [activeCurrency, form, getQuote, tradeMeta.assetClass]);
+
+  const fillExitPriceFromLiveQuote = useCallback(
+    async (generation: number) => {
+      const price = await resolveLiveExitPrice();
+
+      if (generation !== exitSnapshotGen.current) return;
+      if (form.getValues("status") !== "Closed") return;
+      if (price == null || !(price > 0)) return;
+
+      const current = Number(form.getValues("exitPrice"));
+      if (Number.isFinite(current) && current > 0) return;
+
+      form.setValue("exitPrice", Math.round(price * 100) / 100, {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+    },
+    [form, resolveLiveExitPrice]
+  );
+
+  async function closeTradeAtMarket() {
+    const ticker = normalizeEquityTicker(form.getValues("ticker"));
+    if (!ticker) {
+      toast.error("Enter a symbol before closing");
+      return;
+    }
+    setClosingTrade(true);
+    const generation = ++exitSnapshotGen.current;
+    try {
+      const price = await resolveLiveExitPrice();
+      if (generation !== exitSnapshotGen.current) return;
+      if (price == null || !(price > 0)) {
+        toast.error(`No live price for ${ticker} yet`);
+        return;
+      }
+      form.setValue("status", "Closed");
+      form.setValue("exitDate", formatDateTimeFieldValue(new Date()));
+      form.setValue("exitPrice", Math.round(price * 100) / 100, {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+      await form.handleSubmit(onSubmit)();
+    } finally {
+      setClosingTrade(false);
+    }
+  }
 
   useEffect(() => {
     if (exitFieldsDisabled && entryDate) {
@@ -534,10 +649,18 @@ export function AddTradeModal({
         ? 0
         : new Date(exitDate).getTime() - new Date(values.entryDate).getTime();
     const holdTimeHours = Math.max(holdMs / (1000 * 60 * 60), 0);
-    const plannedRisk = Math.abs(values.entryPrice - values.stopLoss) * values.quantity;
-    const reward = Math.abs(values.profitTarget - values.entryPrice) * values.quantity;
+    const plannedRisk =
+      values.stopLoss > 0
+        ? Math.abs(values.entryPrice - values.stopLoss) * values.quantity
+        : 0;
+    const reward =
+      values.profitTarget > 0
+        ? Math.abs(values.profitTarget - values.entryPrice) * values.quantity
+        : 0;
     const rr =
-      plannedRisk > 0 ? `1:${(reward / plannedRisk).toFixed(1)}` : "1:1.0";
+      plannedRisk > 0 && reward > 0
+        ? `1:${(reward / plannedRisk).toFixed(1)}`
+        : "";
 
     const outcome =
       values.status === "Active"
@@ -682,7 +805,12 @@ export function AddTradeModal({
                 entryDate={entryDate}
                 currency={activeCurrency}
               />
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div
+                className={cn(
+                  "grid grid-cols-1 items-end gap-3 sm:grid-cols-2",
+                  tradeStatus === "Active" ? "xl:grid-cols-5" : "xl:grid-cols-4"
+                )}
+              >
                 <Controller
                   control={form.control}
                   name="listingMarket"
@@ -723,16 +851,21 @@ export function AddTradeModal({
                       <Select
                         value={field.value}
                         onValueChange={(value) => {
-                          if (value === "Closed" || value === "Active") {
-                            field.onChange(value);
-                            if (value === "Active") {
-                              form.setValue("exitPrice", "");
-                              form.setValue(
-                                "exitDate",
-                                form.getValues("entryDate")
-                              );
-                            }
+                          if (value !== "Closed" && value !== "Active") return;
+                          const previous = field.value;
+                          field.onChange(value);
+                          if (value === "Active") {
+                            exitSnapshotGen.current += 1;
+                            form.setValue("exitPrice", "");
+                            form.setValue(
+                              "exitDate",
+                              form.getValues("entryDate")
+                            );
+                            return;
                           }
+                          if (previous === "Closed") return;
+                          const generation = ++exitSnapshotGen.current;
+                          void fillExitPriceFromLiveQuote(generation);
                         }}
                       >
                         <SelectTrigger className={cn(inputClass, "w-full")}>
@@ -769,6 +902,14 @@ export function AddTradeModal({
                     />
                   )}
                 />
+                {tradeStatus === "Active" ? (
+                  <Field label="Close trade">
+                    <SlideToClose
+                      disabled={closingTrade}
+                      onComplete={() => closeTradeAtMarket()}
+                    />
+                  </Field>
+                ) : null}
               </div>
             </FormCard>
 
@@ -782,7 +923,7 @@ export function AddTradeModal({
                       entryPrice={entryPriceWatch}
                       direction={tradeMeta.direction}
                       defaultCapital={defaultCapital}
-                      defaultRiskReward={settings.risk.defaultRiskReward}
+                      defaultRiskReward={settings.stocks.risk.defaultRiskReward}
                       onApply={(result) => {
                         queueMicrotask(() => {
                           form.setValue("entryPrice", result.entryPrice, {
@@ -901,10 +1042,10 @@ export function AddTradeModal({
                 </div>
 
                 <PlannedRPreview
-                  entryPrice={entryPriceWatch}
-                  stopLoss={stopLossWatch}
-                  profitTarget={profitTargetWatch}
-                  quantity={quantityWatch}
+                  entryPrice={entryPriceWatch ?? ""}
+                  stopLoss={stopLossWatch ?? ""}
+                  profitTarget={profitTargetWatch ?? ""}
+                  quantity={quantityWatch ?? ""}
                   direction={tradeMeta.direction}
                 />
               </FormCard>

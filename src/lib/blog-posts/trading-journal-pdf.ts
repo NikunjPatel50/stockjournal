@@ -9,7 +9,7 @@ const PDF_JOURNAL_FAQS: BlogFaqItem[] = [
   {
     question: "What is the best trading journal for swing traders?",
     answer:
-      "The best trading journal matches how you review: fast logging, clear active vs closed trades, overnight risk visibility, and analytics without exporting to Excel. SwingTradingLog is built for multi-day holds, supports stock, options, and forex, and stays free with dashboard analytics included.",
+      "The best trading journal matches how you review: fast logging, clear active vs closed trades, overnight risk visibility, and analytics without exporting to Excel. SwingTradingLog is built for multi-day holds, supports stocks and options, and stays free with dashboard analytics included.",
   },
   {
     question: "Can I use SwingTradingLog as a day trading journal?",
@@ -55,6 +55,10 @@ export const TRADING_JOURNAL_PDF_POST: BlogPost = {
       "journal de trading",
     ],
     internalLinks: [
+      {
+        label: "Free Option Trading Journal",
+        path: "/blog/free-option-trading-journal",
+      },
       {
         label: "How to Start a Swing Trading Journal",
         path: "/blog/how-to-start-a-swing-trading-journal",
@@ -149,7 +153,7 @@ export const TRADING_JOURNAL_PDF_POST: BlogPost = {
     },
     {
       type: "p",
-      text: "If you have outgrown a trading journal PDF template, sign up for SwingTradingLog: log a trade in under two minutes, attach chart screenshots, review dashboard analytics, and export whenever you need a spreadsheet. It is the best trading journal free tier we could build for swing and stock traders who want structure without subscription fatigue.",
+      text: "If you have outgrown a trading journal PDF template, sign up for SwingTradingLog: log a trade in under two minutes, attach chart screenshots, review dashboard analytics, and export whenever you need a spreadsheet. Options traders who need strikes and expiries can start from the /blog/free-option-trading-journal guide. It is a free trading journal for swing and stock traders who want structure without a credit card.",
     },
   ],
 };

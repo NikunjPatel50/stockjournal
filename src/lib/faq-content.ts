@@ -12,12 +12,12 @@ export const LANDING_FAQS: FaqItem[] = [
   {
     question: "What is the best free trading journal?",
     answer:
-      "The best trading journal is one you review weekly: fast logging, active vs closed trades, analytics, and export. SwingTradingLog is a free trading journal app with dashboard KPIs, overnight gap risk, sector analytics, and CSV backup — no credit card and no paywalled core features.",
+      "The best trading journal is one you review weekly: fast logging, active vs closed trades, analytics, and export. SwingTradingLog is a free trading journal app with dashboard KPIs, overnight gap risk, sector analytics, and CSV backup. No credit card and no paywalled core features.",
   },
   {
     question: "What is swing trading?",
     answer:
-      "Swing trading means holding positions for several days to a few weeks to capture a price swing, usually on daily charts. It sits between intraday trading (flat by close) and long-term investing. SwingTradingLog is built for this style but also logs day trades, options, and forex in one journal.",
+      "Swing trading means holding positions for several days to a few weeks to capture a price swing, usually on daily charts. It sits between intraday trading (flat by close) and long-term investing. SwingTradingLog is built for this style and logs both stock and options trades in one journal.",
   },
   {
     question: "Is SwingTradingLog a trading app?",
@@ -30,9 +30,14 @@ export const LANDING_FAQS: FaqItem[] = [
       "Yes. While the product is optimized for swing holds, you can log any duration. Mark trades Active or Closed, record entry and exit times, and filter by strategy or tag. Many traders use it alongside a separate execution platform for stock trading and intraday sessions.",
   },
   {
-    question: "Does it support option trading and forex trading?",
+    question: "Does it support options trading?",
     answer:
-      "Yes. Each trade supports equities, options, forex, and crypto with direction, quantity, stops, targets, fees, notes, and optional chart images. Option trades can record structure in notes; forex pairs use the same P&L and risk fields as stocks.",
+      "Yes. SwingTradingLog includes a free option trading journal for calls, puts, and multi-leg spreads. Log each leg (strike, expiry, premium, quantity), keep the strategy as one position, and review P&L the same way you review stock swings.",
+  },
+  {
+    question: "Is there a free option trading journal?",
+    answer:
+      "Yes. You can log calls, puts, credit and debit spreads, and related structures without a credit card. The options book tracks open versus closed P&L, win rate, and CSV export. See the free option trading journal guide on the blog for the fields to record.",
   },
   {
     question: "What do I get when I sign up?",
@@ -42,7 +47,7 @@ export const LANDING_FAQS: FaqItem[] = [
   {
     question: "Which assets can I journal?",
     answer:
-      "Equities, options, forex, and crypto. Each trade supports direction, strategy, tags, stops, targets, fees, notes, psychology tags, and an optional chart screenshot.",
+      "Stocks and options. Each trade supports direction, strategy, tags, stops, targets, fees, notes, psychology tags, and an optional chart screenshot.",
   },
   {
     question: "Can I import or export my trades?",

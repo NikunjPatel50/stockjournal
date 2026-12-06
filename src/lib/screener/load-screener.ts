@@ -231,7 +231,7 @@ async function fillSparseSectorRows(
   const yahooChangesBySymbol = new Map<string, PeriodChanges>();
   const total = rows.length;
   let loaded = 0;
-  return mapWithConcurrency(rows, 8, async (row) => {
+  return mapWithConcurrency(rows, YAHOO_FETCH_CONCURRENCY, async (row) => {
     try {
       if (!needsSupplementalSectorPeriods(row.changes)) return row;
       const sector = getIndianSector(row.id);
@@ -263,22 +263,49 @@ async function fetchSectorRows(
   let loaded = 0;
   onProgress?.({ loaded, total });
 
-  const nseDirectory = await loadNseIndexDirectory(fresh);
+  const nsePromise = loadNseIndexDirectory(fresh);
   const yahooChangesBySymbol = new Map<string, PeriodChanges>();
 
-  const rows = await mapWithConcurrency(SECTOR_CATALOG, 8, async (sector) => {
-    const row = await fetchOneSectorRow(
-      sector,
-      fresh,
-      nseDirectory,
-      yahooChangesBySymbol
-    );
-    loaded += 1;
-    onProgress?.({ loaded, total });
-    return row;
-  });
+  const snapshots = await mapWithConcurrency(
+    SECTOR_CATALOG,
+    YAHOO_FETCH_CONCURRENCY,
+    async (sector) => {
+      try {
+        const snapshot = await loadSnapshot(sector.yahooSymbol, fresh);
+        yahooChangesBySymbol.set(sector.yahooSymbol, snapshot.changes);
+        return snapshot;
+      } finally {
+        loaded += 1;
+        onProgress?.({ loaded, total });
+      }
+    }
+  );
 
-  return rows;
+  const nseDirectory = await nsePromise;
+
+  return Promise.all(
+    SECTOR_CATALOG.map(async (sector, index) => {
+      const snapshot = snapshots[index]!;
+      const nseQuote = nseQuoteForSectorId(sector.id, nseDirectory);
+      const base = nseQuote
+        ? periodChangesFromNseQuote(nseQuote)
+        : snapshot.changes;
+      const changes = await fillMissingLongerPeriods(
+        sector,
+        base,
+        fresh,
+        yahooChangesBySymbol
+      );
+      return {
+        id: sector.id,
+        label: getNseSectorLabel(sector.id) ?? sector.label,
+        symbol: sector.yahooSymbol,
+        isBenchmark: Boolean(sector.isBenchmark),
+        lastPrice: nseQuote?.last ?? snapshot.lastPrice,
+        changes,
+      } satisfies SectorScreenerRow;
+    })
+  );
 }
 
 function orderCatalogSectors(rows: SectorScreenerRow[]): SectorScreenerRow[] {
@@ -312,22 +339,27 @@ async function completeSectorPayload(
   const known = payload.sectors.filter((row) => SECTOR_CATALOG_IDS.has(row.id));
   const have = new Set(known.map((row) => row.id));
   const missing = SECTOR_CATALOG.filter((sector) => !have.has(sector.id));
-  const nseDirectory = await loadNseIndexDirectory(fresh);
+  const nsePromise = loadNseIndexDirectory(fresh);
   const yahooChangesBySymbol = new Map<string, PeriodChanges>();
   let loaded = known.length;
   const extras =
     missing.length > 0
-      ? await mapWithConcurrency(missing, 8, async (sector) => {
-          const row = await fetchOneSectorRow(
-            sector,
-            fresh,
-            nseDirectory,
-            yahooChangesBySymbol
-          );
-          loaded += 1;
-          onProgress?.({ loaded, total: SECTOR_CATALOG.length });
-          return row;
-        })
+      ? await mapWithConcurrency(
+          missing,
+          YAHOO_FETCH_CONCURRENCY,
+          async (sector) => {
+            const nseDirectory = await nsePromise;
+            const row = await fetchOneSectorRow(
+              sector,
+              fresh,
+              nseDirectory,
+              yahooChangesBySymbol
+            );
+            loaded += 1;
+            onProgress?.({ loaded, total: SECTOR_CATALOG.length });
+            return row;
+          }
+        )
       : [];
 
   const merged = orderCatalogSectors([...known, ...extras]);
@@ -500,6 +532,10 @@ export async function loadSectorRows(
     const cached = getScreenerCache<SectorRowsPayload>(SECTORS_SNAPSHOT_KEY);
     if (cached && isCompleteSectorCatalog(cached.sectors)) {
       const normalized = normalizeSectorPayload(cached);
+      onProgress?.({
+        loaded: SECTOR_CATALOG.length,
+        total: SECTOR_CATALOG.length,
+      });
       let sectors = await overlayNseQuotesOnRows(normalized.sectors, false);
       if (sectors.some((row) => needsSupplementalSectorPeriods(row.changes))) {
         sectors = await fillSparseSectorRows(sectors, false, onProgress);
@@ -507,10 +543,6 @@ export async function loadSectorRows(
         await persistPayload(SECTORS_SNAPSHOT_KEY, payload, marketOpen);
         return payload;
       }
-      onProgress?.({
-        loaded: sectors.length,
-        total: SECTOR_CATALOG.length,
-      });
       return { ...normalized, sectors };
     }
 

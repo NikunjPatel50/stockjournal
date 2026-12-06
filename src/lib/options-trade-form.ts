@@ -2,6 +2,11 @@ import { format, parseISO } from "date-fns";
 import type { JournalTrade, JournalTradeStatus } from "@/lib/journal-types";
 import type { ListingMarketId } from "@/lib/equity-listing-markets";
 import {
+  optionUnderlyingSymbol,
+  optionsLotCount,
+  sharesPerOptionLot,
+} from "@/lib/nse-fo-lot-size";
+import {
   hasPayoffMetrics,
   type OptionsExitPlanMeta,
   type OptionsLegMeta,
@@ -69,6 +74,66 @@ export const OPTIONS_LOG_TEMPLATES: {
     ],
   },
   {
+    id: "bull_call_spread",
+    label: "Bull call spread",
+    description: "Debit spread — bullish bias",
+    strategyName: "Bull Call Spread",
+    legs: [
+      { side: "Long", optionType: "Call" },
+      { side: "Short", optionType: "Call" },
+    ],
+  },
+  {
+    id: "bear_put_spread",
+    label: "Bear put spread",
+    description: "Debit spread — bearish bias",
+    strategyName: "Bear Put Spread",
+    legs: [
+      { side: "Long", optionType: "Put" },
+      { side: "Short", optionType: "Put" },
+    ],
+  },
+  {
+    id: "short_straddle",
+    label: "Short straddle",
+    description: "Short call and put at one strike",
+    strategyName: "Short Straddle",
+    legs: [
+      { side: "Short", optionType: "Call" },
+      { side: "Short", optionType: "Put" },
+    ],
+  },
+  {
+    id: "short_strangle",
+    label: "Short strangle",
+    description: "Short call and put at different strikes",
+    strategyName: "Short Strangle",
+    legs: [
+      { side: "Short", optionType: "Put" },
+      { side: "Short", optionType: "Call" },
+    ],
+  },
+  {
+    id: "long_straddle",
+    label: "Long straddle",
+    description: "Long call and put at one strike",
+    strategyName: "Long Straddle",
+    legs: [
+      { side: "Long", optionType: "Call" },
+      { side: "Long", optionType: "Put" },
+    ],
+  },
+  {
+    id: "long_strangle",
+    label: "Long strangle",
+    description: "Long call and put at different strikes",
+    strategyName: "Long Strangle",
+    legs: [
+      { side: "Long", optionType: "Put" },
+      { side: "Long", optionType: "Call" },
+    ],
+  },
+  {
     id: "iron_condor",
     label: "Iron condor",
     description: "Four-leg neutral credit structure",
@@ -76,6 +141,18 @@ export const OPTIONS_LOG_TEMPLATES: {
     legs: [
       { side: "Short", optionType: "Put" },
       { side: "Long", optionType: "Put" },
+      { side: "Short", optionType: "Call" },
+      { side: "Long", optionType: "Call" },
+    ],
+  },
+  {
+    id: "iron_butterfly",
+    label: "Iron butterfly",
+    description: "Short straddle with long wings",
+    strategyName: "Iron Butterfly",
+    legs: [
+      { side: "Long", optionType: "Put" },
+      { side: "Short", optionType: "Put" },
       { side: "Short", optionType: "Call" },
       { side: "Long", optionType: "Call" },
     ],
@@ -142,12 +219,25 @@ export function buildJournalTradeFromOptionsForm(input: {
   exitPlan?: OptionsExitPlanMeta;
   sector?: string;
   marketCapBucket?: string;
+  strategyName?: string;
 }): JournalTrade {
   const template = OPTIONS_LOG_TEMPLATES.find((t) => t.id === input.templateId);
-  const strategy = template?.strategyName ?? "Options";
-  const contracts = Math.max(1, input.legs[0]?.quantity ?? 1);
-  const netEntry = netPremiumFromLegs(input.legs, "entry");
-  const netExit = netPremiumFromLegs(input.legs, "exit");
+  const strategy = input.strategyName?.trim() || template?.strategyName || "Options";
+  const lot =
+    sharesPerOptionLot(
+      optionUnderlyingSymbol(input.underlying, {
+        spot: input.spotAtEntry,
+        strikes: input.legs.map((leg) => leg.strike),
+      }),
+      input.listingMarket
+    ) ?? 1;
+  const contracts = optionsLotCount(
+    Math.max(1, input.legs[0]?.quantity ?? 1),
+    lot
+  );
+  const legs = input.legs.map((leg) => ({ ...leg, quantity: contracts }));
+  const netEntry = netPremiumFromLegs(legs, "entry");
+  const netExit = netPremiumFromLegs(legs, "exit");
   const isCredit = netEntry >= 0;
   const direction = isCredit ? "Short" : "Long";
   const entryPrice = Math.abs(netEntry) / contracts || 0.01;
@@ -186,7 +276,7 @@ export function buildJournalTradeFromOptionsForm(input: {
 
   const optionsMeta: OptionsTradeMeta = {
     templateId: input.templateId,
-    legs: input.legs,
+    legs,
     maxRisk: input.maxRisk,
     ivRank: input.ivRank,
     deltaAtEntry: input.deltaAtEntry,

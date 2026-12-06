@@ -53,17 +53,17 @@ export function ScreenerHub({
           }}
         >
           <div className="max-w-full overflow-x-auto">
-            <TabsList className="h-9 w-max">
-              <TabsTrigger value="sectors" className="px-3 text-xs">
+            <TabsList variant="pill" className="w-max">
+              <TabsTrigger value="sectors" className="after:hidden">
                 Sectors
               </TabsTrigger>
-              <TabsTrigger value="ema" className="px-3 text-xs">
+              <TabsTrigger value="ema" className="after:hidden">
                 EMA support
               </TabsTrigger>
-              <TabsTrigger value="turtle" className="px-3 text-xs">
+              <TabsTrigger value="turtle" className="after:hidden">
                 Turtle breakout
               </TabsTrigger>
-              <TabsTrigger value="momentum" className="px-3 text-xs">
+              <TabsTrigger value="momentum" className="after:hidden">
                 Momentum
               </TabsTrigger>
             </TabsList>

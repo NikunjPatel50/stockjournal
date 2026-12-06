@@ -1,3 +1,9 @@
+import type { ExitPlanSettings } from "@/lib/options-exit-plan";
+import {
+  defaultOptionsLogStrategies,
+  normalizeOptionsLogStrategies,
+  type OptionsLogStrategy,
+} from "@/lib/options-log-strategies";
 import {
   GUEST_SETTINGS_STORAGE_KEY,
   LEGACY_SETTINGS_STORAGE_KEY,
@@ -23,6 +29,75 @@ export interface CustomTag {
   color: string;
 }
 
+export type StocksCommissionMode = "per_trade" | "per_share";
+export type OptionsCommissionMode = "per_order" | "per_lot";
+export type TradeStyle = "intraday" | "swing" | "position";
+export type MaxRiskMode = "percent" | "fixed";
+
+export interface DeskRiskGuardrails {
+  maxRiskMode: MaxRiskMode;
+  maxRiskValue: number;
+  defaultRiskReward: string;
+  dailyMaxDrawdown: number;
+  dailyMaxDrawdownMode: MaxRiskMode;
+  maxConsecutiveLosses: number;
+}
+
+export interface StocksDeskSettings {
+  commission: number;
+  commissionMode: StocksCommissionMode;
+  risk: DeskRiskGuardrails;
+  /** Default stop distance when using the position sizer (% from entry). */
+  defaultStopPct: number;
+  /** Default target distance (% from entry) when not using R:R math. */
+  defaultTargetPct: number;
+  includeCommissionInPnl: boolean;
+  defaultStyle: TradeStyle;
+  showRMultipleInJournal: boolean;
+  warnOvernightExposure: boolean;
+  warnBeforeMarketCloseMins: number;
+  strategies: string[];
+  tags: CustomTag[];
+}
+
+export interface OptionsDeskSettings {
+  commission: number;
+  commissionMode: OptionsCommissionMode;
+  risk: DeskRiskGuardrails;
+  defaultContracts: number;
+  maxOpenPositions: number;
+  /** Cap premium / margin at risk as % of account baseline per new trade. 0 = off. */
+  maxPremiumAtRiskPct: number;
+  exitPlan: {
+    profitTargetPct: number;
+    lossMultiple: number;
+    debitStopPct: number;
+  };
+  /** Verdict column: Exit when profit reaches this % of max profit. */
+  verdictProfitPct: number;
+  showPopInDetail: boolean;
+  showPayoffOnLog: boolean;
+  /** Highlight open rows when DTE is at or below this value. 0 = off. */
+  highlightDteDays: number;
+  chainRefreshSec: number;
+  strategies: string[];
+  /** Structures shown on the options log form. */
+  logStrategies: OptionsLogStrategy[];
+  tags: CustomTag[];
+}
+
+/** @deprecated Legacy shape — migrated into `stocks` / `options` on load. */
+export interface LegacyRiskBlock {
+  defaultCommission: number;
+  commissionMode: "per_trade" | "per_contract";
+  maxRiskMode: MaxRiskMode;
+  maxRiskValue: number;
+  defaultRiskReward: string;
+  dailyMaxDrawdown: number;
+  dailyMaxDrawdownMode: MaxRiskMode;
+  maxConsecutiveLosses: number;
+}
+
 export interface AppSettings {
   profile: {
     fullName: string;
@@ -31,20 +106,8 @@ export interface AppSettings {
     currency: CurrencyCode;
     startingBalance: number;
   };
-  risk: {
-    defaultCommission: number;
-    commissionMode: "per_trade" | "per_contract";
-    maxRiskMode: "percent" | "fixed";
-    maxRiskValue: number;
-    defaultRiskReward: string;
-    dailyMaxDrawdown: number;
-    dailyMaxDrawdownMode: "percent" | "fixed";
-    maxConsecutiveLosses: number;
-  };
-  customization: {
-    strategies: string[];
-    tags: CustomTag[];
-  };
+  stocks: StocksDeskSettings;
+  options: OptionsDeskSettings;
   display: {
     theme: ThemeMode;
     colorSemantics: ColorSemantics;
@@ -86,6 +149,24 @@ export const TRADES_BACKUP_KEY = "tradelog_trades";
 /** Old app default — migrated to 0 so equity is not inflated until the user sets a baseline. */
 export const LEGACY_DEFAULT_STARTING_BALANCE = 100_000;
 
+const defaultDeskRisk = (): DeskRiskGuardrails => ({
+  maxRiskMode: "percent",
+  maxRiskValue: 1,
+  defaultRiskReward: "1:2",
+  dailyMaxDrawdown: 3,
+  dailyMaxDrawdownMode: "percent",
+  maxConsecutiveLosses: 3,
+});
+
+export const DEFAULT_OPTIONS_STRATEGIES = [
+  "Bull Put Spread",
+  "Bear Call Spread",
+  "Bull Call Spread",
+  "Iron Condor",
+  "Short Straddle",
+  "Covered Call",
+];
+
 export const defaultSettings: AppSettings = {
   profile: {
     fullName: "",
@@ -94,18 +175,39 @@ export const defaultSettings: AppSettings = {
     currency: DEFAULT_CURRENCY,
     startingBalance: 0,
   },
-  risk: {
-    defaultCommission: 0,
+  stocks: {
+    commission: 0,
     commissionMode: "per_trade",
-    maxRiskMode: "percent",
-    maxRiskValue: 1,
-    defaultRiskReward: "1:2",
-    dailyMaxDrawdown: 3,
-    dailyMaxDrawdownMode: "percent",
-    maxConsecutiveLosses: 3,
-  },
-  customization: {
+    risk: defaultDeskRisk(),
+    defaultStopPct: 2,
+    defaultTargetPct: 4,
+    includeCommissionInPnl: true,
+    defaultStyle: "swing",
+    showRMultipleInJournal: true,
+    warnOvernightExposure: true,
+    warnBeforeMarketCloseMins: 15,
     strategies: [],
+    tags: [],
+  },
+  options: {
+    commission: 0,
+    commissionMode: "per_lot",
+    risk: defaultDeskRisk(),
+    defaultContracts: 1,
+    maxOpenPositions: 0,
+    maxPremiumAtRiskPct: 0,
+    exitPlan: {
+      profitTargetPct: 70,
+      lossMultiple: 3,
+      debitStopPct: 50,
+    },
+    verdictProfitPct: 70,
+    showPopInDetail: true,
+    showPayoffOnLog: true,
+    highlightDteDays: 3,
+    chainRefreshSec: 15,
+    strategies: [...DEFAULT_OPTIONS_STRATEGIES],
+    logStrategies: defaultOptionsLogStrategies(),
     tags: [],
   },
   display: {
@@ -135,20 +237,135 @@ function normalizeLandingPage(value: unknown): LandingPage {
   return "/dashboard";
 }
 
-function mergeSettings(parsed: Partial<AppSettings>): AppSettings {
+function legacyRiskBlock(parsed: Partial<AppSettings>): LegacyRiskBlock | null {
+  const raw = parsed as Partial<AppSettings & { risk?: LegacyRiskBlock }>;
+  return raw.risk ?? null;
+}
+
+function legacyCustomization(parsed: Partial<AppSettings>) {
+  const raw = parsed as Partial<
+    AppSettings & { customization?: { strategies?: string[]; tags?: CustomTag[] } }
+  >;
+  return raw.customization;
+}
+
+function mergeDeskRisk(
+  base: DeskRiskGuardrails,
+  next?: Partial<DeskRiskGuardrails>,
+  legacy?: LegacyRiskBlock | null
+): DeskRiskGuardrails {
+  return {
+    maxRiskMode:
+      next?.maxRiskMode ?? legacy?.maxRiskMode ?? base.maxRiskMode,
+    maxRiskValue:
+      next?.maxRiskValue ?? legacy?.maxRiskValue ?? base.maxRiskValue,
+    defaultRiskReward:
+      next?.defaultRiskReward ??
+      legacy?.defaultRiskReward ??
+      base.defaultRiskReward,
+    dailyMaxDrawdown:
+      next?.dailyMaxDrawdown ??
+      legacy?.dailyMaxDrawdown ??
+      base.dailyMaxDrawdown,
+    dailyMaxDrawdownMode:
+      next?.dailyMaxDrawdownMode ??
+      legacy?.dailyMaxDrawdownMode ??
+      base.dailyMaxDrawdownMode,
+    maxConsecutiveLosses:
+      next?.maxConsecutiveLosses ??
+      legacy?.maxConsecutiveLosses ??
+      base.maxConsecutiveLosses,
+  };
+}
+
+function mergeStocksDesk(parsed: Partial<AppSettings>): StocksDeskSettings {
+  const legacy = legacyRiskBlock(parsed);
+  const legacyCustom = legacyCustomization(parsed);
+  const base = defaultSettings.stocks;
+  const next = parsed.stocks;
+
+  return {
+    ...base,
+    ...next,
+    commission: next?.commission ?? legacy?.defaultCommission ?? base.commission,
+    commissionMode:
+      next?.commissionMode ??
+      (legacy?.commissionMode === "per_contract"
+        ? "per_share"
+        : legacy?.commissionMode === "per_trade"
+          ? "per_trade"
+          : base.commissionMode),
+    risk: mergeDeskRisk(base.risk, next?.risk, legacy),
+    defaultStopPct: next?.defaultStopPct ?? base.defaultStopPct,
+    defaultTargetPct: next?.defaultTargetPct ?? base.defaultTargetPct,
+    includeCommissionInPnl:
+      next?.includeCommissionInPnl ?? base.includeCommissionInPnl,
+    defaultStyle: next?.defaultStyle ?? base.defaultStyle,
+    showRMultipleInJournal:
+      next?.showRMultipleInJournal ?? base.showRMultipleInJournal,
+    warnOvernightExposure:
+      next?.warnOvernightExposure ?? base.warnOvernightExposure,
+    warnBeforeMarketCloseMins:
+      next?.warnBeforeMarketCloseMins ?? base.warnBeforeMarketCloseMins,
+    strategies:
+      next?.strategies ??
+      legacyCustom?.strategies ??
+      base.strategies,
+    tags: next?.tags ?? legacyCustom?.tags ?? base.tags,
+  };
+}
+
+function mergeOptionsDesk(parsed: Partial<AppSettings>): OptionsDeskSettings {
+  const legacy = legacyRiskBlock(parsed);
+  const legacyCustom = legacyCustomization(parsed);
+  const base = defaultSettings.options;
+  const next = parsed.options;
+
+  return {
+    ...base,
+    ...next,
+    commission: next?.commission ?? legacy?.defaultCommission ?? base.commission,
+    commissionMode:
+      next?.commissionMode ??
+      (legacy?.commissionMode === "per_trade"
+        ? "per_order"
+        : legacy?.commissionMode === "per_contract"
+          ? "per_lot"
+          : base.commissionMode),
+    risk: mergeDeskRisk(base.risk, next?.risk, legacy),
+    defaultContracts: next?.defaultContracts ?? base.defaultContracts,
+    maxOpenPositions: next?.maxOpenPositions ?? base.maxOpenPositions,
+    maxPremiumAtRiskPct:
+      next?.maxPremiumAtRiskPct ?? base.maxPremiumAtRiskPct,
+    exitPlan: {
+      ...base.exitPlan,
+      ...next?.exitPlan,
+    },
+    verdictProfitPct: next?.verdictProfitPct ?? base.verdictProfitPct,
+    showPopInDetail: next?.showPopInDetail ?? base.showPopInDetail,
+    showPayoffOnLog: next?.showPayoffOnLog ?? base.showPayoffOnLog,
+    highlightDteDays: next?.highlightDteDays ?? base.highlightDteDays,
+    chainRefreshSec: next?.chainRefreshSec ?? base.chainRefreshSec,
+    strategies:
+      next?.strategies?.length
+        ? next.strategies
+        : legacyCustom?.strategies?.length
+          ? legacyCustom.strategies
+          : base.strategies,
+    logStrategies: normalizeOptionsLogStrategies(next?.logStrategies),
+    tags: next?.tags ?? legacyCustom?.tags ?? base.tags,
+  };
+}
+
+export function mergeSettings(parsed: Partial<AppSettings>): AppSettings {
   const merged: AppSettings = {
     profile: {
       ...defaultSettings.profile,
       ...parsed.profile,
       currency: DEFAULT_CURRENCY,
     },
-    risk: { ...defaultSettings.risk, ...parsed.risk },
-    customization: {
-      strategies:
-        parsed.customization?.strategies ??
-        defaultSettings.customization.strategies,
-      tags: parsed.customization?.tags ?? defaultSettings.customization.tags,
-    },
+    stocks: mergeStocksDesk(parsed),
+    options: mergeOptionsDesk(parsed),
     display: {
       ...defaultSettings.display,
       ...parsed.display,
@@ -164,6 +381,23 @@ function mergeSettings(parsed: Partial<AppSettings>): AppSettings {
   }
 
   return merged;
+}
+
+export function deskSettingsForMode(
+  settings: AppSettings,
+  mode: "stocks" | "options"
+): StocksDeskSettings | OptionsDeskSettings {
+  return mode === "options" ? settings.options : settings.stocks;
+}
+
+export function optionsExitPlanFromDesk(
+  desk: OptionsDeskSettings
+): ExitPlanSettings {
+  return {
+    profitTargetPct: desk.exitPlan.profitTargetPct,
+    lossMultiple: desk.exitPlan.lossMultiple,
+    debitStopPct: desk.exitPlan.debitStopPct,
+  };
 }
 
 export function loadSettings(userId?: string | null): AppSettings {

@@ -1,5 +1,6 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import type { ListingMarketId } from "@/lib/equity-listing-markets";
+import { isListingMarketTradingSessionYmd } from "@/lib/listing-market-hours";
 import type { OptionsLegMeta } from "@/lib/options-trade-meta";
 
 const MS_PER_YEAR = 365 * 24 * 60 * 60 * 1000;
@@ -17,7 +18,7 @@ export type ExitPlanSettings = {
 export const DEFAULT_EXIT_PLAN_SETTINGS: ExitPlanSettings = {
   lossMultiple: 3,
   debitStopPct: 50,
-  profitTargetPct: 50,
+  profitTargetPct: 70,
 };
 
 export type ExitPlanInput = {
@@ -76,6 +77,7 @@ export type ExitPlan = {
   asOf: string;
   /** Nearest expiry (yyyy-MM-dd). */
   expiry: string;
+  listingMarket: ListingMarketId;
   daysLeft: number;
   entryNet: number;
   quotes: ExitPlanQuoteLeg[];
@@ -147,6 +149,52 @@ function yearsBetween(from: Date, to: Date) {
 
 function riskFreeRateFor(market: ListingMarketId) {
   return market === "IN_NSE" || market === "IN_BSE" ? 0.065 : 0.045;
+}
+
+/** Today through expiry, skipping weekends and exchange holidays between the ends. */
+export function exitPlanSessionDates(
+  plan: Pick<ExitPlan, "asOf" | "expiry" | "listingMarket">
+): string[] {
+  const start = plan.asOf.slice(0, 10);
+  const end = plan.expiry.slice(0, 10);
+  if (end < start) return [start];
+
+  const dates: string[] = [];
+  let cursor = parseISO(start);
+  const last = parseISO(end);
+  for (let i = 0; i < 500 && cursor <= last; i += 1) {
+    const ymd = format(cursor, "yyyy-MM-dd");
+    const endpoint = ymd === start || ymd === end;
+    if (endpoint || isListingMarketTradingSessionYmd(plan.listingMarket, ymd)) {
+      dates.push(ymd);
+    }
+    cursor = addDays(cursor, 1);
+  }
+  return dates.length > 0 ? dates : [start];
+}
+
+export function sessionIndexForOffset(
+  dates: string[],
+  asOf: string,
+  dayOffset: number
+): number {
+  const target = format(
+    addDays(parseISO(asOf.slice(0, 10)), Math.max(0, dayOffset)),
+    "yyyy-MM-dd"
+  );
+  const exact = dates.indexOf(target);
+  if (exact >= 0) return exact;
+  const next = dates.findIndex((date) => date > target);
+  return next === -1 ? dates.length - 1 : next;
+}
+
+export function offsetForSessionIndex(
+  dates: string[],
+  asOf: string,
+  index: number
+): number {
+  const ymd = dates[Math.min(dates.length - 1, Math.max(0, Math.round(index)))];
+  return Math.max(0, differenceInCalendarDays(parseISO(ymd), parseISO(asOf.slice(0, 10))));
 }
 
 function previousWeekday(date: Date) {
@@ -342,6 +390,7 @@ export function buildExitPlan(input: ExitPlanInput): ExitPlan | null {
     spot: input.spot,
     asOf: format(refDate, "yyyy-MM-dd"),
     expiry: format(nearestExpiry, "yyyy-MM-dd"),
+    listingMarket: input.listingMarket,
     daysLeft,
     entryNet,
     quotes: legs.map((leg, index) => ({
@@ -351,6 +400,53 @@ export function buildExitPlan(input: ExitPlanInput): ExitPlan | null {
       weight: weight(leg),
       iv: legVols[index].iv,
     })),
+  };
+}
+
+/** Per-leg premium at a spot, in the same order as `plan.quotes`. */
+export function quoteLegPrices(plan: ExitPlan, spot: number, at = new Date()) {
+  return plan.quotes.map((leg) => {
+    const t = yearsBetween(at, expiryInstant(leg.expiry));
+    return blackScholesPrice(
+      leg.optionType,
+      spot,
+      leg.strike,
+      t,
+      plan.riskFreeRate,
+      leg.iv
+    );
+  });
+}
+
+/**
+ * Best and worst close-out P&L of the spread at `at`, per share.
+ * Earlier dates cannot reach the expiry max, so both amounts move as the date changes.
+ */
+export function payoffExtremesAt(plan: ExitPlan, at: Date): {
+  maxProfit: number | null;
+  maxLoss: number | null;
+} {
+  const strikes = plan.quotes.map((leg) => leg.strike);
+  const hi = Math.max(plan.spot, ...strikes, 1);
+  const spots = [1e-4, plan.spot, hi * 6];
+  const steps = 80;
+  for (let i = 0; i <= steps; i++) spots.push((hi * 3 * i) / steps);
+  spots.push(...strikes);
+
+  let best = -Infinity;
+  let worst = Infinity;
+  for (const spot of spots) {
+    if (!(spot >= 0)) continue;
+    const pnl = quoteSpread(plan, spot, at).pnl;
+    if (pnl > best) best = pnl;
+    if (pnl < worst) worst = pnl;
+  }
+
+  const far = quoteSpread(plan, hi * 6, at).pnl;
+  const mid = quoteSpread(plan, hi * 3, at).pnl;
+  return {
+    maxProfit: far > mid + 1e-4 ? null : Number.isFinite(best) ? Math.max(0, best) : null,
+    maxLoss: far < mid - 1e-4 ? null : Number.isFinite(worst) ? Math.max(0, -worst) : null,
   };
 }
 
@@ -384,6 +480,14 @@ export function stopSpotsAt(plan: ExitPlan, spot: number, at: Date) {
   const stopFn = (s: number) => plan.lossBudget + quoteSpread(plan, s, at).pnl;
   if (stopFn(spot) <= 0) return { breached: true as const };
   return { breached: false as const, ...nearestCrossings(stopFn, spot) };
+}
+
+/** Stock prices where the spread reaches its profit target. */
+export function targetSpotsAt(plan: ExitPlan, spot: number, at: Date) {
+  const targetFn = (s: number) =>
+    plan.profitTargetPnl - quoteSpread(plan, s, at).pnl;
+  if (targetFn(spot) <= 0) return { reached: true as const };
+  return { reached: false as const, ...nearestCrossings(targetFn, spot) };
 }
 
 /** Spot implied by the broker's breakeven and its % distance from spot. */

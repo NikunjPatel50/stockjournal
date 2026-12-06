@@ -1465,7 +1465,7 @@ function JournalPreview({ compact = false }: { compact?: boolean }) {
       <JournalHeaderMock />
       <JournalSummaryBarMock compact={compact} />
       <JournalTableCardMock
-        title="Active trade log"
+        title="Active Trade Log"
         tradeCount={visibleActiveRows.length}
         columns={columns}
         rows={visibleActiveRows.map((row) => ({ ...row, cells: pickCells(row) }))}
@@ -1473,7 +1473,7 @@ function JournalPreview({ compact = false }: { compact?: boolean }) {
       />
       {!compact ? (
         <JournalTableCardMock
-          title="Closed trades"
+          title="Closed Trades"
           tradeCount={1}
           columns={columns}
           rows={closedRows.map((row) => ({ ...row, cells: pickCells(row) }))}

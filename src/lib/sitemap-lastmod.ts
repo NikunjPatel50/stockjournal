@@ -55,6 +55,8 @@ const BLOG_SLUG_SOURCE: Record<string, string> = {
     `${BLOG_SOURCE_PREFIX}/trading-journal-pdf.ts`,
   "weekly-breakout-swing-trading-strategy":
     `${BLOG_SOURCE_PREFIX}/weekly-breakout-strategy.ts`,
+  "free-option-trading-journal":
+    `${BLOG_SOURCE_PREFIX}/free-option-trading-journal.ts`,
 };
 
 function blogPostSourceFile(slug: string): string {

@@ -230,12 +230,12 @@ export function ScreenerStockDetailPage({
                     }
                   }}
                 >
-                  <TabsList className="h-9">
+                  <TabsList variant="pill">
                     {SCREENER_PERIODS.map((item) => (
                       <TabsTrigger
                         key={item}
                         value={item}
-                        className="px-2 text-[11px]"
+                        className="after:hidden px-2.5"
                       >
                         {SCREENER_PERIOD_LABELS[item]}
                       </TabsTrigger>

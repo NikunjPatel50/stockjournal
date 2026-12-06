@@ -288,7 +288,6 @@ export function ScreenerTurtleCard() {
   return (
     <DataPanel
       title="Turtle breakout"
-      subtitle="NSE and BSE stocks across large, mid, small, and micro caps, priced above ₹150 and the 200-day EMA, with positive trailing twelve-month earnings. A name listed on both exchanges is kept once, on NSE. Classic Donchian breakouts in the last 1–2 sessions: 20-day (S1), 55-day (S2), or 20-week. Plan is the entry, stop, and target from the candles, RSI, and moving averages. Strength is how many of those checks line up."
       meta={
         data
           ? `${rows.length} names · scanned ${data.scanned} · ${formatScreenerStamp(null, data.asOf)}`
@@ -325,17 +324,17 @@ export function ScreenerTurtleCard() {
               }
             }}
           >
-            <TabsList className="h-9">
-              <TabsTrigger value="s1" className="px-3 text-xs">
+            <TabsList variant="pill">
+              <TabsTrigger value="s1" className="after:hidden">
                 20-day
               </TabsTrigger>
-              <TabsTrigger value="s2" className="px-3 text-xs">
+              <TabsTrigger value="s2" className="after:hidden">
                 55-day
               </TabsTrigger>
-              <TabsTrigger value="weekly" className="px-3 text-xs">
+              <TabsTrigger value="weekly" className="after:hidden">
                 20-week
               </TabsTrigger>
-              <TabsTrigger value="any" className="px-3 text-xs">
+              <TabsTrigger value="any" className="after:hidden">
                 Any
               </TabsTrigger>
             </TabsList>

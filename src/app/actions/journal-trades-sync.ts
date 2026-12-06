@@ -1,11 +1,14 @@
 "use server";
 
+import { getCurrentUser } from "@/lib/session";
 import {
-  createSupabaseServerClient,
-  getCurrentUser,
-} from "@/lib/supabase/server";
+  getUserSettingsByUserId,
+  insertUserSettings,
+  updateUserSettingsById,
+} from "@/lib/db/user-settings";
 import type { JournalTrade } from "@/lib/journal-types";
 import { normalizeJournalTrade } from "@/lib/journal-types";
+import { withoutPracticeOptions } from "@/lib/practice-options-trades";
 
 type CloudRow = {
   journal_trades: unknown;
@@ -14,7 +17,9 @@ type CloudRow = {
 
 function parseCloudTrades(raw: unknown): JournalTrade[] {
   if (!Array.isArray(raw)) return [];
-  return raw.map((t) => normalizeJournalTrade(t as JournalTrade));
+  return withoutPracticeOptions(
+    raw.map((t) => normalizeJournalTrade(t as JournalTrade))
+  );
 }
 
 export async function fetchCloudJournalTrades(): Promise<
@@ -26,16 +31,7 @@ export async function fetchCloudJournalTrades(): Promise<
     return { ok: false, error: "Not signed in" };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("user_settings")
-    .select("journal_trades, journal_trades_updated_at")
-    .maybeSingle();
-
-  if (error) {
-    return { ok: false, error: error.message };
-  }
-
+  const data = await getUserSettingsByUserId(user.id);
   if (!data) {
     return { ok: true, trades: [], updatedAtMs: 0 };
   }
@@ -60,38 +56,18 @@ export async function saveCloudJournalTrades(
     return { ok: false, error: "Not signed in" };
   }
 
-  const supabase = await createSupabaseServerClient();
   const now = new Date().toISOString();
   const payload = {
-    journal_trades: trades,
+    journal_trades: withoutPracticeOptions(trades),
     journal_trades_updated_at: now,
   };
 
-  const { data: existing, error: selectError } = await supabase
-    .from("user_settings")
-    .select("id")
-    .maybeSingle();
-
-  if (selectError) {
-    return { ok: false, error: selectError.message };
-  }
+  const existing = await getUserSettingsByUserId(user.id);
 
   if (existing?.id) {
-    const { error } = await supabase
-      .from("user_settings")
-      .update(payload)
-      .eq("id", existing.id as string);
-    if (error) {
-      return { ok: false, error: error.message };
-    }
+    await updateUserSettingsById(existing.id, payload);
   } else {
-    const { error } = await supabase.from("user_settings").insert({
-      user_id: user.id,
-      ...payload,
-    });
-    if (error) {
-      return { ok: false, error: error.message };
-    }
+    await insertUserSettings(user.id, payload);
   }
 
   return { ok: true };

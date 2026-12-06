@@ -42,9 +42,9 @@ export function GoalsGrid({
         }
       }}
     >
-      <TabsList className="mb-4 h-auto flex-wrap">
+      <TabsList variant="pill" className="mb-4 flex-wrap">
         {TABS.map((tab) => (
-          <TabsTrigger key={tab.value} value={tab.value}>
+          <TabsTrigger key={tab.value} value={tab.value} className="after:hidden">
             {tab.label}
           </TabsTrigger>
         ))}

@@ -23,7 +23,8 @@ type SortKey =
   | "tradeCount"
   | "goalCount"
   | "createdAt"
-  | "lastTradeSync";
+  | "lastTradeSync"
+  | "lastSeen";
 
 const headClass =
   "h-9 bg-muted/30 px-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground";
@@ -145,7 +146,7 @@ export function AdminUsersTable({ rows }: { rows: AdminUserRow[] }) {
       flush={visible.length > 0}
       footer={
         rows.length > 0
-          ? `${visible.length} of ${rows.length} account${rows.length === 1 ? "" : "s"} shown. A green marker means the journal synced within the last 7 days.`
+          ? `${visible.length} of ${rows.length} account${rows.length === 1 ? "" : "s"} shown. Last seen is the later of last login and last time they opened the app. A green marker on Last sync means the journal synced within 7 days.`
           : undefined
       }
     >
@@ -171,6 +172,11 @@ export function AdminUsersTable({ rows }: { rows: AdminUserRow[] }) {
               <SortableHead
                 label="Last sync"
                 sortBy="lastTradeSync"
+                align="right"
+              />
+              <SortableHead
+                label="Last seen"
+                sortBy="lastSeen"
                 align="right"
               />
             </TableRow>
@@ -245,6 +251,34 @@ export function AdminUsersTable({ rows }: { rows: AdminUserRow[] }) {
                             new Date(row.lastTradeSync),
                             { addSuffix: true }
                           )
+                        : "never"}
+                    </span>
+                  </span>
+                </TableCell>
+                <TableCell className={cn(cellClass, "text-right")}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        freshnessClass(row.lastSeen)
+                      )}
+                      aria-hidden
+                    />
+                    <span
+                      className={cn("text-muted-foreground", NUMERIC_CLASS)}
+                      title={
+                        row.lastSeen
+                          ? format(
+                              new Date(row.lastSeen),
+                              "MMM d, yyyy · h:mm a"
+                            )
+                          : undefined
+                      }
+                    >
+                      {row.lastSeen
+                        ? formatDistanceToNowStrict(new Date(row.lastSeen), {
+                            addSuffix: true,
+                          })
                         : "never"}
                     </span>
                   </span>

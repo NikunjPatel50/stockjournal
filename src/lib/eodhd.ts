@@ -1,4 +1,5 @@
 import type { AssetClass } from "@/lib/journal-types";
+import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import type { CurrencyCode } from "@/lib/settings";
 import { normalizeEquityTicker } from "@/lib/ticker-normalize";
 
@@ -173,10 +174,14 @@ async function fetchEodhdRealtimeBatch(
     url.searchParams.set("s", rest.join(","));
   }
 
-  const res = await fetch(url.toString(), {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
+  const res = await fetchWithTimeout(
+    url.toString(),
+    {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    },
+    8_000
+  );
 
   const text = await res.text();
 

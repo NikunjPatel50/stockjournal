@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { callGroqVision, readGroqApiKey } from "@/lib/groq-vision";
 import { callOpenRouterVision } from "@/lib/openrouter-vision";
 import { LISTING_MARKET_IDS } from "@/lib/equity-listing-markets";
 import type { OptionsTemplateId } from "@/lib/options-trade-meta";
@@ -15,7 +16,14 @@ const templateIds = [
   "short_put",
   "bull_put_spread",
   "bear_call_spread",
+  "bull_call_spread",
+  "bear_put_spread",
+  "short_straddle",
+  "short_strangle",
+  "long_straddle",
+  "long_strangle",
   "iron_condor",
+  "iron_butterfly",
 ] as const;
 
 const parseSchema = z.object({
@@ -70,14 +78,14 @@ export type ParsedOptionsScreenshot = z.infer<typeof parseSchema>;
 const SYSTEM_PROMPT = `You extract options trade details from broker screenshots, chain tables, or order confirmations.
 Return ONLY valid JSON (no markdown fences) matching this shape:
 {
-  "templateId": "long_call"|"long_put"|"short_call"|"short_put"|"bull_put_spread"|"bear_call_spread"|"iron_condor",
+  "templateId": ${templateIds.map((id) => `"${id}"`).join("|")},
   "underlying": "REQUIRED when visible — NSE/BSE/US trading symbol only (e.g. RELIANCE, TCS, NIFTY, AAPL) without .NS/.BO suffix",
   "ticker": "same as underlying if the screenshot labels it ticker/symbol",
   "underlyingName": "company or index name as shown (e.g. Apple Inc, Reliance Industries) when symbol is unclear",
   "spotPrice": current underlying/spot/LTP price shown (number) or omit,
   "listingMarket": one of ${LISTING_MARKET_IDS.join("|")},
   "status": "Active"|"Closed",
-  "contracts": number of spreads/contracts,
+  "contracts": number of lots / the 1x or 2x multiplier. NEVER the F&O lot size or broker "Qty"/"Net Qty" (NIFTY Net Qty 65 is one lot, so contracts is 1),
   "maxRisk": number or omit,
   "ivRank": 0-100 or omit,
   "deltaAtEntry": number or omit,
@@ -105,7 +113,7 @@ Return ONLY valid JSON (no markdown fences) matching this shape:
       "optionType": "Call"|"Put",
       "strike": number,
       "expiry": "YYYY-MM-DD",
-      "entryPremium": per-share premium at open,
+      "entryPremium": per-share average fill at open (the Avg/Avg. Price column — NEVER the live LTP),
       "exitPremium": per-share premium at close if closed else omit or 0
     }
   ]
@@ -314,6 +322,24 @@ export function normalizeTemplateId(
   return "bull_put_spread";
 }
 
+async function readScreenshotVision(
+  messages: Parameters<typeof callGroqVision>[0]
+): Promise<string> {
+  const groq = Boolean(readGroqApiKey());
+  if (groq) {
+    try {
+      return await callGroqVision(messages);
+    } catch (error) {
+      try {
+        return await callOpenRouterVision(messages);
+      } catch {
+        throw error;
+      }
+    }
+  }
+  return callOpenRouterVision(messages);
+}
+
 export async function parseOptionsScreenshot(
   imageDataUrl: string
 ): Promise<ParsedOptionsScreenshot> {
@@ -322,19 +348,20 @@ export async function parseOptionsScreenshot(
   }
 
   const today = todayIsoDate();
-  const rawText = await callOpenRouterVision([
-    { role: "system", content: SYSTEM_PROMPT },
+  const messages = [
+    { role: "system" as const, content: SYSTEM_PROMPT },
     {
-      role: "user",
+      role: "user" as const,
       content: [
         {
-          type: "text",
+          type: "text" as const,
           text: `Today is ${today}. If an expiry or date omits the year, use the nearest one on or after today. Extract the options position from this screenshot and return JSON only.`,
         },
-        { type: "image_url", image_url: { url: imageDataUrl } },
+        { type: "image_url" as const, image_url: { url: imageDataUrl } },
       ],
     },
-  ]);
+  ];
+  const rawText = await readScreenshotVision(messages);
 
   const json = extractJsonObject(rawText);
   return rollExpiriesForward(

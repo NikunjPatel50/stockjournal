@@ -28,6 +28,7 @@ export function isPublicPath(pathname: string) {
     pathname.startsWith("/share/") ||
     pathname.startsWith("/api/trade-card/") ||
     pathname.startsWith("/api/market-indices") ||
-    pathname.startsWith("/api/auth/")
+    pathname.startsWith("/api/auth/") ||
+    pathname.startsWith("/api/mobile/auth/")
   );
 }

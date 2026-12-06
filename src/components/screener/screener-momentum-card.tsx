@@ -344,7 +344,6 @@ export function ScreenerMomentumCard() {
   return (
     <DataPanel
       title="Momentum"
-      subtitle="NSE and BSE stocks across large, mid, small, and micro caps, priced above ₹150 and the 200-day EMA, with positive trailing twelve-month earnings. A name listed on both exchanges is kept once, on NSE. Above the 50 and 200 EMA on the daily chart, the weekly chart, or both. A green candle closed through 20-bar resistance with an upper wick of 10% or less and at least 1.5× average volume, then held that break in a tight base on lighter volume. Plan is the entry, stop, and target from the candles, RSI, and moving averages. Strength is how many of those checks line up."
       meta={
         data
           ? `${rows.length} names · scanned ${data.scanned} · ${formatScreenerStamp(null, data.asOf)}`
@@ -376,14 +375,14 @@ export function ScreenerMomentumCard() {
               }
             }}
           >
-            <TabsList className="h-9">
-              <TabsTrigger value="either" className="px-3 text-xs">
+            <TabsList variant="pill">
+              <TabsTrigger value="either" className="after:hidden">
                 Either
               </TabsTrigger>
-              <TabsTrigger value="daily" className="px-3 text-xs">
+              <TabsTrigger value="daily" className="after:hidden">
                 Daily
               </TabsTrigger>
-              <TabsTrigger value="weekly" className="px-3 text-xs">
+              <TabsTrigger value="weekly" className="after:hidden">
                 Weekly
               </TabsTrigger>
             </TabsList>

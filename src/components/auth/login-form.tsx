@@ -58,13 +58,25 @@ export function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const oauthVerify = searchParams.get("oauth") === "1";
+  const [androidAppBrowser, setAndroidAppBrowser] = useState(false);
+  const fromApp = searchParams.get("mobile") === "1" || androidAppBrowser;
   const nextPath = searchParams.get("next");
-  const googleAuthHref = nextPath
-    ? `/api/auth/google?next=${encodeURIComponent(nextPath)}`
-    : "/api/auth/google";
-  const googlePickAccountHref = nextPath
-    ? `/api/auth/google?pick_account=1&next=${encodeURIComponent(nextPath)}`
-    : "/api/auth/google?pick_account=1";
+  const googleAuthHref = fromApp
+    ? "/api/auth/google?mobile=1"
+    : nextPath
+      ? `/api/auth/google?next=${encodeURIComponent(nextPath)}`
+      : "/api/auth/google";
+  const googlePickAccountHref = fromApp
+    ? "/api/auth/google?mobile=1&pick_account=1"
+    : nextPath
+      ? `/api/auth/google?pick_account=1&next=${encodeURIComponent(nextPath)}`
+      : "/api/auth/google?pick_account=1";
+
+  useEffect(() => {
+    const ua = window.navigator.userAgent;
+    const android = /Android/i.test(ua);
+    if (android && searchParams.get("error")) setAndroidAppBrowser(true);
+  }, [searchParams]);
 
   useEffect(() => {
     const remembered = loadRememberedLogin();
@@ -94,6 +106,10 @@ export function LoginForm() {
   }, [searchParams]);
 
   function afterAuth() {
+    if (fromApp) {
+      window.location.assign("/api/auth/app-return");
+      return;
+    }
     const next = searchParams.get("next");
     router.replace(
       next && next.startsWith("/") && next !== "/" ? next : "/dashboard"
@@ -533,6 +549,14 @@ export function LoginForm() {
             {error}
           </p>
         )}
+        {fromApp ? (
+          <p className="text-center text-xs text-muted-foreground">
+            Opened from the app. After you sign in, we&apos;ll return you to SwingTradingLog.{" "}
+            <a className="font-semibold text-emerald-600" href="swingtradinglog://auth/callback">
+              Open the app
+            </a>
+          </p>
+        ) : null}
 
         <Button
           type="submit"

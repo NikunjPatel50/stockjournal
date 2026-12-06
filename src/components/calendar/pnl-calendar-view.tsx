@@ -18,7 +18,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useRegionTrades } from "@/components/journal/journal-market-provider";
-import { optionsBookedPnl, withCorrectedOptionsDates } from "@/lib/options-journal";
+import { useOptionChainMarks } from "@/hooks/use-option-chain-marks";
+import { listedUnderlyingSpot } from "@/lib/option-chain-marks";
+import { useMarketQuotes } from "@/hooks/use-market-quotes";
+import {
+  optionsBookedPnl,
+  optionsPositionFromTrade,
+  withCorrectedOptionsDates,
+} from "@/lib/options-journal";
+import { optionsPositionProfit } from "@/lib/options-spread-mark";
 import { MacroSummaryTable } from "@/components/calendar/macro-summary-table";
 import { CalendarDayCell } from "@/components/calendar/calendar-day-cell";
 import { YearMiniCalendarGrid } from "@/components/calendar/year-mini-calendar-grid";
@@ -38,6 +46,7 @@ import {
   groupTradesByRealizedDate,
 } from "@/lib/analytics";
 import { APP_PAGE_SHELL_CLASS } from "@/lib/app-shell";
+import { PillSegment } from "@/components/ui/pill-segment";
 import { cn, NUMERIC_DISPLAY_CLASS } from "@/lib/utils";
 
 type ViewMode = "monthly" | "yearly";
@@ -90,9 +99,22 @@ export function PnlCalendarView({
   book?: "stocks" | "options";
 } = {}) {
   const { trades: regionTrades, currency } = useRegionTrades();
-  const trades = useMemo(
+  const { getQuote, quoteRevision } = useMarketQuotes();
+  const optionPositions = useMemo(
     () =>
-      regionTrades
+      book === "options"
+        ? regionTrades
+            .filter((trade) => trade.assetClass === "Options")
+            .map(optionsPositionFromTrade)
+        : [],
+    [regionTrades, book]
+  );
+  const optionMarksRevision = useOptionChainMarks(optionPositions);
+  const trades = useMemo(
+    () => {
+      void quoteRevision;
+      void optionMarksRevision;
+      return regionTrades
         .filter((trade) =>
           book === "options"
             ? trade.assetClass === "Options"
@@ -102,9 +124,23 @@ export function PnlCalendarView({
           if (book !== "options") return trade;
           const corrected = withCorrectedOptionsDates(trade);
           if ((corrected.status ?? "Closed") === "Active") return corrected;
-          return { ...corrected, pnl: optionsBookedPnl(corrected) };
-        }),
-    [regionTrades, book]
+          const marked = optionsPositionProfit(
+            corrected,
+            listedUnderlyingSpot(
+              corrected.ticker,
+              getQuote(corrected)?.price
+            )
+          );
+          return {
+            ...corrected,
+            pnl:
+              marked != null && Number.isFinite(marked)
+                ? marked
+                : optionsBookedPnl(corrected),
+          };
+        });
+    },
+    [regionTrades, book, getQuote, quoteRevision, optionMarksRevision]
   );
 
   const closedTrades = useMemo(() => filterClosedTrades(trades), [trades]);
@@ -187,32 +223,16 @@ export function PnlCalendarView({
         <AppPageHeader title="Calendar" />
 
         <div className="pl-12 lg:pl-0">
-          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
-            <button
-              type="button"
-              onClick={() => setView("monthly")}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
-                view === "monthly"
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Monthly
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("yearly")}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
-                view === "yearly"
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Yearly
-            </button>
-          </div>
+          <PillSegment
+            layoutId="calendar-view"
+            aria-label="Calendar view"
+            value={view}
+            onValueChange={setView}
+            options={[
+              { value: "monthly", label: "Monthly" },
+              { value: "yearly", label: "Yearly" },
+            ]}
+          />
         </div>
       </div>
 

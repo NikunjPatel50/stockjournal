@@ -1,13 +1,21 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
-import { format, parseISO } from "date-fns";
-import { AlertTriangle, CalendarClock } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
 import { AppPageHeader } from "@/components/app-page-header";
+import { OptionsDashboardHeader } from "@/components/options/dashboard/options-dashboard-header";
+import {
+  analyticsPeriodBadge,
+  emptyAnalyticsFilters,
+  type AnalyticsFilters,
+} from "@/lib/analytics";
 import { DataPanel, PanelEmpty } from "@/components/data-panel";
-import { TargetStopProgressBar } from "@/components/journal/target-stop-progress-bar";
+import { ExpiryLadderPanel } from "@/components/options/dashboard/expiry-ladder-panel";
+import { OptionsTargetStopCell } from "@/components/options/journal/options-target-stop-cell";
 import { useRegionTrades } from "@/components/journal/journal-market-provider";
 import { OptionsStrategyBadge } from "@/components/options/journal/options-strategy-badge";
+import { useOptionChainMarks } from "@/hooks/use-option-chain-marks";
+import { listedUnderlyingSpot } from "@/lib/option-chain-marks";
 import { useMarketQuotes } from "@/hooks/use-market-quotes";
 import { APP_CARD_GRID_SURFACE_CLASS, APP_CARD_SURFACE_CLASS, APP_PAGE_SHELL_CLASS } from "@/lib/app-shell";
 import {
@@ -20,8 +28,11 @@ import {
 } from "@/lib/options-desk";
 import {
   computeOptionsJournalSummary,
+  filterOptionsClosedByTimeframe,
   optionsPositionFromTrade,
+  withPositionPnl,
 } from "@/lib/options-journal";
+import { optionsPositionProfit } from "@/lib/options-spread-mark";
 import type { CurrencyCode } from "@/lib/settings";
 import { cn, NUMERIC_CLASS, NUMERIC_DISPLAY_CLASS } from "@/lib/utils";
 
@@ -82,10 +93,10 @@ function KpiCell({
 }) {
   return (
     <div className="min-w-0 bg-card px-4 py-3.5">
-      <p className={labelClass}>{label}</p>
+      <p className="text-xs font-semibold tracking-wide text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "mt-1.5 truncate text-lg font-semibold tracking-tight",
+          "mt-1.5 truncate text-2xl font-semibold tracking-tight",
           NUMERIC_DISPLAY_CLASS,
           valueClassName
         )}
@@ -93,7 +104,7 @@ function KpiCell({
         {value}
       </p>
       {sub ? (
-        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{sub}</p>
+        <p className="mt-1 truncate text-xs text-muted-foreground">{sub}</p>
       ) : null}
     </div>
   );
@@ -102,6 +113,9 @@ function KpiCell({
 export function OptionsDashboardWorkspace() {
   const { trades: regionTrades, currency } = useRegionTrades();
   const { getQuote, quoteRevision } = useMarketQuotes();
+  const [timeframeFilters, setTimeframeFilters] = useState<AnalyticsFilters>(
+    emptyAnalyticsFilters
+  );
 
   const positions = useMemo(
     () =>
@@ -110,27 +124,52 @@ export function OptionsDashboardWorkspace() {
         .map(optionsPositionFromTrade),
     [regionTrades]
   );
-  const open = useMemo(() => positions.filter((p) => p.status === "Open"), [positions]);
-  const closed = useMemo(() => positions.filter((p) => p.status !== "Open"), [positions]);
-  const summary = useMemo(() => computeOptionsJournalSummary(positions), [positions]);
+  const optionMarksRevision = useOptionChainMarks(positions);
+  const marked = useMemo(() => {
+    void quoteRevision;
+    void optionMarksRevision;
+    return withPositionPnl(positions, (position) =>
+      optionsPositionProfit(
+        position.source,
+        listedUnderlyingSpot(
+          position.underlying,
+          getQuote(position.source)?.price
+        )
+      )
+    );
+  }, [positions, getQuote, quoteRevision, optionMarksRevision]);
+  const open = useMemo(() => marked.filter((p) => p.status === "Open"), [marked]);
+  const periodClosed = useMemo(
+    () => filterOptionsClosedByTimeframe(marked, timeframeFilters),
+    [marked, timeframeFilters]
+  );
+  const periodSummary = useMemo(
+    () => computeOptionsJournalSummary(periodClosed),
+    [periodClosed]
+  );
+  const periodLabel = analyticsPeriodBadge(timeframeFilters);
 
   const desk = useMemo(() => {
     void quoteRevision;
+    void optionMarksRevision;
     return open.map((position) =>
-      buildDeskPosition(position, getQuote(position.source)?.price ?? null)
+      buildDeskPosition(
+        position,
+        listedUnderlyingSpot(position.underlying, getQuote(position.source)?.price)
+      )
     );
-  }, [open, getQuote, quoteRevision]);
+  }, [open, getQuote, quoteRevision, optionMarksRevision]);
 
   const ladder = useMemo(() => expiryLadder(desk), [desk]);
   const conc = useMemo(() => concentration(desk), [desk]);
-  const months = useMemo(() => monthlyRealized(closed), [closed]);
+  const months = useMemo(() => monthlyRealized(periodClosed), [periodClosed]);
 
   const openPnl = desk.reduce((s, r) => s + r.pnl, 0);
   const capitalAtRisk = desk.reduce((s, r) => s + r.capitalAtRisk, 0);
   const margin = desk.reduce((s, r) => s + r.margin, 0);
   const premiumIn = desk.reduce((s, r) => s + Math.max(0, r.premium), 0);
   const premiumOut = desk.reduce((s, r) => s + Math.max(0, -r.premium), 0);
-  const bookPnl = openPnl + summary.realizedPnl;
+  const bookPnl = openPnl + periodSummary.realizedPnl;
   const liveCount = desk.filter((r) => r.spotSource === "live").length;
 
   const alerts = useMemo(
@@ -146,17 +185,16 @@ export function OptionsDashboardWorkspace() {
   const expiringSoon = desk.filter((r) => (r.position.dte ?? 99) <= 7).length;
 
   const header = (
-    <AppPageHeader
-      eyebrow="Options Desk"
-      title="Dashboard"
-      description="Risk, expiry exposure and booked P&L on your options book."
+    <OptionsDashboardHeader
+      filters={timeframeFilters}
+      onFiltersChange={setTimeframeFilters}
     />
   );
 
   if (positions.length === 0) {
     return (
-      <div className={APP_PAGE_SHELL_CLASS}>
-        {header}
+      <div className={cn(APP_PAGE_SHELL_CLASS, "options-desk")}>
+        <AppPageHeader eyebrow="Options Desk" title="Dashboard" />
         <PanelEmpty
           title="No options positions yet"
           hint="Log a spread or single-leg trade in the options journal. Greeks, expiry exposure and risk will show up here."
@@ -166,13 +204,12 @@ export function OptionsDashboardWorkspace() {
     );
   }
 
-  const maxBucketRisk = Math.max(1, ...ladder.map((b) => b.capitalAtRisk));
   const maxMonth = Math.max(1, ...months.map((m) => Math.abs(m.pnl)));
   const credits = open.filter((p) => p.direction === "Short").length;
   const debits = open.length - credits;
 
   return (
-    <div className={APP_PAGE_SHELL_CLASS}>
+    <div className={cn(APP_PAGE_SHELL_CLASS, "options-desk")}>
       {header}
 
       <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)]">
@@ -209,9 +246,15 @@ export function OptionsDashboardWorkspace() {
               </p>
             </div>
             <div>
-              <p className={labelClass}>Realized</p>
-              <p className={cn("mt-1 text-base font-semibold", NUMERIC_CLASS, tone(summary.realizedPnl))}>
-                {money(summary.realizedPnl, currency, true)}
+              <p className={labelClass}>Realized ({periodLabel})</p>
+              <p
+                className={cn(
+                  "mt-1 text-base font-semibold",
+                  NUMERIC_CLASS,
+                  tone(periodSummary.realizedPnl)
+                )}
+              >
+                {money(periodSummary.realizedPnl, currency, true)}
               </p>
             </div>
           </div>
@@ -238,40 +281,52 @@ export function OptionsDashboardWorkspace() {
           <KpiCell
             label="Premium Received"
             value={money(premiumIn, currency)}
-            sub={premiumOut ? `${money(premiumOut, currency)} paid on debits` : "Credit collected on open trades"}
+            sub={
+              premiumOut
+                ? `${money(premiumOut, currency)} paid on debits · net credit at entry`
+                : "Net credit at entry on open credits"
+            }
             valueClassName="text-emerald-600 dark:text-emerald-400"
           />
           </div>
           <div className="grid grid-cols-3 gap-px">
           <KpiCell
-            label="Win Rate"
-            value={closed.length ? `${summary.winRate.toFixed(0)}%` : "—"}
-            sub={`${closed.length} closed · PF ${summary.profitFactor === Infinity ? "∞" : summary.profitFactor.toFixed(2)}`}
+            label={`Win rate (${periodLabel})`}
+            value={
+              periodClosed.length
+                ? `${periodSummary.winRate.toFixed(0)}%`
+                : "—"
+            }
+            sub={`${periodClosed.length} closed · PF ${
+              periodSummary.profitFactor === Infinity
+                ? "∞"
+                : periodSummary.profitFactor.toFixed(2)
+            }`}
           />
           <KpiCell
-            label="Total Win"
-            value={money(summary.totalWin, currency)}
+            label={`Total win (${periodLabel})`}
+            value={money(periodSummary.totalWin, currency)}
             sub={
-              summary.winningTrades
-                ? `${summary.winningTrades} winning trade${summary.winningTrades === 1 ? "" : "s"}`
-                : "No winning trades yet"
+              periodSummary.winningTrades
+                ? `${periodSummary.winningTrades} winning trade${periodSummary.winningTrades === 1 ? "" : "s"}`
+                : "No winning trades in period"
             }
             valueClassName={
-              summary.totalWin > 0
+              periodSummary.totalWin > 0
                 ? "text-emerald-600 dark:text-emerald-400"
                 : undefined
             }
           />
           <KpiCell
-            label="Total Loss"
-            value={money(-summary.totalLoss, currency)}
+            label={`Total loss (${periodLabel})`}
+            value={money(-periodSummary.totalLoss, currency)}
             sub={
-              summary.losingTrades
-                ? `${summary.losingTrades} losing trade${summary.losingTrades === 1 ? "" : "s"}`
-                : "No losing trades yet"
+              periodSummary.losingTrades
+                ? `${periodSummary.losingTrades} losing trade${periodSummary.losingTrades === 1 ? "" : "s"}`
+                : "No losing trades in period"
             }
             valueClassName={
-              summary.totalLoss > 0
+              periodSummary.totalLoss > 0
                 ? "text-rose-600 dark:text-rose-400"
                 : undefined
             }
@@ -283,7 +338,6 @@ export function OptionsDashboardWorkspace() {
       <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
         <DataPanel
           title="Risk Monitor"
-          subtitle="Open trades ranked by how close they are to stop or target."
           meta={flagged ? `${flagged} need attention` : "All in range"}
           bodyClassName="p-0 sm:p-0"
         >
@@ -294,7 +348,7 @@ export function OptionsDashboardWorkspace() {
           ) : (
             <ul className="divide-y divide-border/60">
               {alerts.slice(0, 6).map((row) => (
-                <li key={row.position.id} className="flex items-center gap-3 px-4 py-2.5">
+                <li key={row.position.id} className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="truncate text-sm font-semibold text-foreground">
@@ -307,11 +361,10 @@ export function OptionsDashboardWorkspace() {
                       {row.position.dte != null ? ` · ${row.position.dte}d` : ""}
                     </p>
                   </div>
-                  <div className="w-[9.5rem] shrink-0">
-                    <TargetStopProgressBar
-                      trade={row.position.source}
-                      currentPrice={row.mark}
-                      compact
+                  <div className="w-full sm:w-[9.5rem] sm:shrink-0">
+                    <OptionsTargetStopCell
+                      position={row.position}
+                      currency={currency}
                     />
                   </div>
                 </li>
@@ -322,7 +375,6 @@ export function OptionsDashboardWorkspace() {
 
         <DataPanel
           title="Concentration"
-          subtitle="Share of capital at risk by underlying."
           meta={conc[0] && conc[0].share > 40 ? "Concentrated" : "Diversified"}
         >
           {conc.length === 0 ? (
@@ -366,91 +418,18 @@ export function OptionsDashboardWorkspace() {
 
       <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <DataPanel
-          title="Expiry Ladder"
-          subtitle="Capital at risk and decay by expiration date."
+          title="Expiry ladder"
+          subtitle="Open risk and theta grouped by expiration — nearest dates first."
           meta={expiringSoon ? `${expiringSoon} expiring ≤ 7d` : `${ladder.length} expiries`}
           bodyClassName="p-0 sm:p-0"
         >
-          {ladder.length === 0 ? (
-            <div className="p-4">
-              <PanelEmpty title="No open expiries" hint="Add expiry dates to your legs to build the ladder." />
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[36rem] text-left">
-                <thead className="border-b border-border bg-muted/20">
-                  <tr className="text-[11px] font-semibold tracking-wide text-muted-foreground">
-                    <th className="px-4 py-2.5">Expiry</th>
-                    <th className="px-3 py-2.5 text-center">DTE</th>
-                    <th className="px-3 py-2.5 text-center">Trades</th>
-                    <th className="px-3 py-2.5">Capital At Risk</th>
-                    <th className="px-3 py-2.5 text-right">Θ / Day</th>
-                    <th className="px-4 py-2.5 text-right">P&amp;L</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ladder.map((bucket) => (
-                    <tr key={bucket.expiry} className="border-b border-border/60 last:border-0">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <CalendarClock className="size-3.5 text-muted-foreground" />
-                          <span className="text-sm font-medium text-foreground">
-                            {format(parseISO(bucket.expiry), "EEE, d MMM")}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 truncate pl-5.5 text-[11px] text-muted-foreground">
-                          {bucket.positions.map((p) => p.position.underlying).join(", ")}
-                        </p>
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        <span
-                          className={cn(
-                            "inline-flex min-w-10 justify-center rounded-md px-1.5 py-0.5 text-xs font-semibold ring-1",
-                            NUMERIC_CLASS,
-                            bucket.dte <= 3
-                              ? "bg-rose-500/12 text-rose-700 ring-rose-500/30 dark:text-rose-300"
-                              : bucket.dte <= 7
-                                ? "bg-amber-500/12 text-amber-700 ring-amber-500/30 dark:text-amber-300"
-                                : "bg-muted text-foreground ring-border"
-                          )}
-                        >
-                          {bucket.dte < 0 ? "Exp" : `${bucket.dte}d`}
-                        </span>
-                      </td>
-                      <td className={cn("px-3 py-3 text-center text-sm", NUMERIC_CLASS)}>
-                        {bucket.positions.length}
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="h-1.5 min-w-[6rem] flex-1 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-rose-500/70"
-                              style={{ width: `${(bucket.capitalAtRisk / maxBucketRisk) * 100}%` }}
-                            />
-                          </div>
-                          <span className={cn("w-20 text-right text-xs text-foreground", NUMERIC_CLASS)}>
-                            {money(bucket.capitalAtRisk, currency)}
-                          </span>
-                        </div>
-                      </td>
-                      <td className={cn("px-3 py-3 text-right text-sm", NUMERIC_CLASS, tone(bucket.theta))}>
-                        {money(bucket.theta, currency, true)}
-                      </td>
-                      <td className={cn("px-4 py-3 text-right text-sm font-medium", NUMERIC_CLASS, tone(bucket.pnl))}>
-                        {money(bucket.pnl, currency, true)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <ExpiryLadderPanel ladder={ladder} currency={currency} />
         </DataPanel>
 
         <DataPanel
-          title="Realized Premium"
-          subtitle="Booked options P&L by month of exit."
-          meta="Last 6 months"
+          title="Realized premium"
+          subtitle="Booked options P&L by month of exit in the selected period."
+          meta={periodLabel}
         >
           <div className="flex h-44 items-stretch gap-2 sm:gap-3">
             {months.map((m) => {

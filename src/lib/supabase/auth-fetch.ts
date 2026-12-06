@@ -15,6 +15,10 @@ export function createAuthSafeFetch(supabaseKey: string): typeof fetch {
     ) {
       headers.delete("Authorization");
     }
-    return fetch(input, { ...init, headers });
+    const timeout = AbortSignal.timeout(8_000);
+    const signal = init?.signal
+      ? AbortSignal.any([init.signal, timeout])
+      : timeout;
+    return fetch(input, { ...init, headers, signal, cache: "no-store" });
   };
 }

@@ -35,7 +35,7 @@ export function buildSiteJsonLdSchema() {
           "swingtradinglog.com",
         ],
         description:
-          "Free online trading journal and trading journal app for stock, day, and swing traders. CSV export, dashboard analytics, gap risk, and shareable trade cards.",
+          "Free swing trading journal for stocks and options with dashboard P&L and overnight gap risk tracking.",
         publisher: { "@id": `${url}/#organization` },
         inLanguage: "en-US",
       },
@@ -44,10 +44,10 @@ export function buildSiteJsonLdSchema() {
         "@id": `${url}/#app`,
         name: SITE_NAME,
         applicationCategory: "FinanceApplication",
-        operatingSystem: "Web",
+        operatingSystem: "Web browser",
         url: absoluteUrl("/"),
         description:
-          "Free online trading journal and trading journal app for stock, day, and swing traders. CSV export, dashboard analytics, gap risk, and shareable trade cards.",
+          "Free swing trading journal and option trading journal for stocks, calls, puts, and spreads. Dashboard P&L, overnight gap risk, CSV export, and JSON backup.",
         offers: {
           "@type": "Offer",
           price: "0",

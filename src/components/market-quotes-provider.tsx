@@ -8,7 +8,14 @@ import {
   useMarketQuotesPoller,
 } from "@/hooks/use-market-quotes";
 
-const LIVE_MARKET_POLL_ROUTES = ["/journal", "/analytics", "/dashboard"] as const;
+const LIVE_MARKET_POLL_ROUTES = [
+  "/journal",
+  "/analytics",
+  "/dashboard",
+  "/options/journal",
+  "/options/analytics",
+  "/options/dashboard",
+] as const;
 
 export function shouldPollLiveMarketData(pathname: string): boolean {
   return LIVE_MARKET_POLL_ROUTES.some(

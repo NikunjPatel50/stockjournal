@@ -33,6 +33,7 @@ import {
   SETTINGS_STORAGE_KEY,
   TRADES_BACKUP_KEY,
   defaultSettings,
+  mergeSettings,
   type AppSettings,
 } from "@/lib/settings";
 import { loadJournalTrades } from "@/lib/trades-storage";
@@ -115,27 +116,7 @@ export function DataSettings() {
             trades?: unknown;
           };
           if (data.settings) {
-            replaceSettings({
-              ...defaultSettings,
-              ...data.settings,
-              profile: {
-                ...defaultSettings.profile,
-                ...data.settings.profile,
-              },
-              risk: { ...defaultSettings.risk, ...data.settings.risk },
-              customization: {
-                strategies:
-                  data.settings.customization?.strategies ??
-                  defaultSettings.customization.strategies,
-                tags:
-                  data.settings.customization?.tags ??
-                  defaultSettings.customization.tags,
-              },
-              display: {
-                ...defaultSettings.display,
-                ...data.settings.display,
-              },
-            });
+            replaceSettings(mergeSettings(data.settings));
           }
           if (data.trades) {
             localStorage.setItem(

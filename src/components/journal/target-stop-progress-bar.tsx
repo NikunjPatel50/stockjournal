@@ -360,7 +360,7 @@ function TargetStopProgressBarInner({
 
     return (
       <div
-        className="mx-auto w-full min-w-[8rem] max-w-[11rem]"
+        className="mx-auto w-full max-w-[9.5rem]"
         title={status.text}
         role="img"
         aria-label={status.text}

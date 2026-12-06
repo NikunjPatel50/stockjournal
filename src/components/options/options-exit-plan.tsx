@@ -1,11 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { addDays, format, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { ExitPlan, ExitPlanSettings } from "@/lib/options-exit-plan";
-import { quoteSpread, stopSpotsAt } from "@/lib/options-exit-plan";
+import {
+  exitPlanSessionDates,
+  offsetForSessionIndex,
+  quoteSpread,
+  sessionIndexForOffset,
+  stopSpotsAt,
+} from "@/lib/options-exit-plan";
 import { NumericInput } from "@/components/ui/numeric-input";
+import { OptionsPayoffChart } from "@/components/options/options-payoff-chart";
 import { cn, NUMERIC_CLASS } from "@/lib/utils";
 
 const labelClass =
@@ -207,6 +214,201 @@ function Stat({
   );
 }
 
+export function ExitPlanSimulator({
+  plan,
+  symbol,
+  price,
+  dayOffset,
+  projectedPnl,
+  projectedPct,
+  onPriceChange,
+  onDayOffsetChange,
+  compact = false,
+}: {
+  plan: ExitPlan;
+  symbol: string;
+  price: number | null;
+  dayOffset: number;
+  projectedPnl?: number;
+  projectedPct?: number | null;
+  onPriceChange: (next: number | null) => void;
+  onDayOffsetChange: (next: number) => void;
+  compact?: boolean;
+}) {
+  const sessions = useMemo(() => exitPlanSessionDates(plan), [plan]);
+  const sessionIndex = sessionIndexForOffset(sessions, plan.asOf, dayOffset);
+  const when = parseISO(sessions[sessionIndex] ?? plan.asOf);
+  when.setHours(15, 30, 0, 0);
+  const tradingDaysLeft = Math.max(0, sessions.length - 1 - sessionIndex);
+  const shown = price ?? plan.spot;
+  const movePct = ((shown - plan.spot) / plan.spot) * 100;
+  const minSpot = plan.spot * 0.8;
+  const maxSpot = plan.spot * 1.2;
+  const spotStep = Math.max(0.05, (maxSpot - minSpot) / 200);
+  const nudge = spotStep * 8;
+  const moved = price != null && Math.abs(shown - plan.spot) > 1e-6;
+  const fillClass = movePct < 0 ? "bg-rose-500/70" : "bg-emerald-500/70";
+  const todayStop = plan.checkpoints[0];
+  const stopLevels = [todayStop?.below, todayStop?.above].filter(
+    (level): level is number => level != null
+  );
+
+  return (
+    <div className={compact ? "space-y-3 px-3 py-3" : "space-y-5 px-4 py-4"}>
+      <OptionsPayoffChart
+        plan={plan}
+        when={when}
+        spot={shown}
+        projectedPnl={projectedPnl}
+        projectedPct={projectedPct}
+        onSpotChange={onPriceChange}
+        compact={compact}
+      />
+      <div
+        className={cn(
+          "grid gap-x-8 sm:grid-cols-2",
+          compact ? "gap-y-3" : "gap-y-5"
+        )}
+      >
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-foreground">
+            {symbol} price
+          </span>
+          <div className="flex items-center gap-1">
+            <InlineNumberInput
+              ariaLabel={`${symbol} move percent`}
+              allowNegative
+              value={Math.round(movePct * 100) / 100}
+              display={`${movePct > 0 ? "+" : ""}${movePct.toFixed(1)}%`}
+              onCommit={(next) => {
+                const nextPrice = plan.spot * (1 + next / 100);
+                if (nextPrice > 0) onPriceChange(nextPrice);
+              }}
+              className={cn(
+                "mr-1 h-6 w-14 rounded-md border border-transparent text-[11px] hover:border-border focus:border-border",
+                movePct < 0
+                  ? "text-rose-600 dark:text-rose-400"
+                  : movePct > 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-muted-foreground"
+              )}
+            />
+            <div className="inline-flex items-center rounded-md border border-border bg-background">
+              <button
+                type="button"
+                aria-label="Lower price"
+                className="px-1.5 py-1 text-muted-foreground hover:text-foreground"
+                onClick={() =>
+                  onPriceChange(Math.max(minSpot, shown - nudge))
+                }
+              >
+                <Minus className="size-3" />
+              </button>
+              <InlineNumberInput
+                ariaLabel={`${symbol} target price`}
+                value={shown}
+                display={formatSpot(shown)}
+                onCommit={onPriceChange}
+                className="h-6 w-20 border-x border-border px-2 text-foreground"
+              />
+              <button
+                type="button"
+                aria-label="Raise price"
+                className="px-1.5 py-1 text-muted-foreground hover:text-foreground"
+                onClick={() =>
+                  onPriceChange(Math.min(maxSpot, shown + nudge))
+                }
+              >
+                <Plus className="size-3" />
+              </button>
+            </div>
+            <button
+              type="button"
+              aria-label="Reset price"
+              disabled={!moved}
+              className="ml-0.5 rounded-md p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+              onClick={() => onPriceChange(null)}
+            >
+              <RotateCcw className="size-3.5" />
+            </button>
+          </div>
+        </div>
+        <Track
+          ariaLabel={`${symbol} price`}
+          min={minSpot}
+          max={maxSpot}
+          step={spotStep}
+          value={shown}
+          onChange={onPriceChange}
+          fillFrom={plan.spot}
+          fillClass={fillClass}
+          markers={[
+            { at: plan.spot, label: "spot", className: "bg-muted-foreground/60" },
+            ...stopLevels.map((level) => ({
+              at: level,
+              label: `stop-${level}`,
+              className: "bg-rose-500",
+            })),
+          ]}
+        />
+        <div
+          className={cn(
+            "flex justify-between text-[10px] text-muted-foreground",
+            NUMERIC_CLASS
+          )}
+        >
+          <span>{formatSpot(minSpot)}</span>
+          {stopLevels.length ? (
+            <span className="text-rose-600/80 dark:text-rose-400/80">
+              ▍stop {stopLevels.map(formatSpot).join(" / ")}
+            </span>
+          ) : null}
+          <span>{formatSpot(maxSpot)}</span>
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-foreground">Date</span>
+          <div className="flex items-center gap-1">
+            <span className="text-[11px] text-muted-foreground">
+              {format(when, "EEE, d MMM")} ·{" "}
+              <span className={NUMERIC_CLASS}>{tradingDaysLeft}d</span> left
+            </span>
+            <button
+              type="button"
+              aria-label="Reset date"
+              disabled={dayOffset === 0}
+              className="ml-0.5 rounded-md p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
+              onClick={() => onDayOffsetChange(0)}
+            >
+              <RotateCcw className="size-3.5" />
+            </button>
+          </div>
+        </div>
+        <Track
+          ariaLabel="Trading days forward"
+          min={0}
+          max={Math.max(sessions.length - 1, 0)}
+          step={1}
+          value={sessionIndex}
+          onChange={(index) =>
+            onDayOffsetChange(offsetForSessionIndex(sessions, plan.asOf, index))
+          }
+          fillFrom={0}
+          fillClass="bg-sky-500/70"
+        />
+        <div className="flex justify-between text-[10px] text-muted-foreground">
+          <span>Today · {format(parseISO(plan.asOf), "d MMM")}</span>
+          <span>Expiry · {format(parseISO(plan.expiry), "d MMM")}</span>
+        </div>
+      </div>
+      </div>
+    </div>
+  );
+}
+
 export function OptionsExitPlan({
   plan,
   settings,
@@ -239,9 +441,9 @@ export function OptionsExitPlan({
 
   const scenario = useMemo(() => {
     if (!plan) return null;
-    const asOf = parseISO(plan.asOf);
-    const days = Math.min(plan.daysLeft, Math.max(0, dayOffset));
-    const when = addDays(asOf, days);
+    const sessions = exitPlanSessionDates(plan);
+    const sessionIndex = sessionIndexForOffset(sessions, plan.asOf, dayOffset);
+    const when = parseISO(sessions[sessionIndex] ?? plan.asOf);
     when.setHours(15, 30, 0, 0);
     const price = target ?? plan.spot;
     const quote = quoteSpread(plan, price, when);
@@ -251,7 +453,15 @@ export function OptionsExitPlan({
         ? quote.exitPrice >= plan.premiumStop - 0.005
         : quote.exitPrice <= plan.premiumStop + 0.005;
     const exitSpots = stopSpotsAt(plan, plan.spot, when);
-    return { price, when, daysLeft: plan.daysLeft - days, movePct, quote, pastStop, exitSpots };
+    return {
+      price,
+      when,
+      daysLeft: Math.max(0, sessions.length - 1 - sessionIndex),
+      movePct,
+      quote,
+      pastStop,
+      exitSpots,
+    };
   }, [plan, target, dayOffset]);
 
   if (!plan || !scenario) {
@@ -284,10 +494,6 @@ export function OptionsExitPlan({
     );
   }
 
-  const minSpot = plan.spot * 0.8;
-  const maxSpot = plan.spot * 1.2;
-  const spotStep = Math.max(0.05, (maxSpot - minSpot) / 200);
-  const nudge = spotStep * 8;
   const moveLabel =
     Math.abs(scenario.movePct) < 0.05
       ? "stays at"
@@ -298,10 +504,6 @@ export function OptionsExitPlan({
   const pnlText =
     rupees(plan, pnl, currency) ??
     `${pnl >= 0 ? "+" : "−"}${formatPlanPrice(Math.abs(pnl))}/sh`;
-  const todayStop = plan.checkpoints[0];
-  const stopLevels = [todayStop?.below, todayStop?.above].filter(
-    (level): level is number => level != null
-  );
   const { exitSpots } = scenario;
   const exitLevels = exitSpots.breached
     ? []
@@ -309,10 +511,6 @@ export function OptionsExitPlan({
         const price = exitSpots[side];
         return price == null ? [] : [{ side, price }];
       });
-  const moved = target != null && Math.abs(scenario.price - plan.spot) > 1e-6;
-  const fillClass =
-    scenario.movePct < 0 ? "bg-rose-500/70" : "bg-emerald-500/70";
-
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
       <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
@@ -426,140 +624,14 @@ export function OptionsExitPlan({
         </p>
       ) : null}
 
-      <div className="grid gap-x-8 gap-y-5 px-4 py-4 sm:grid-cols-2">
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-foreground">
-              {symbol} price
-            </span>
-            <div className="flex items-center gap-1">
-              <InlineNumberInput
-                ariaLabel={`${symbol} move percent`}
-                allowNegative
-                value={Math.round(scenario.movePct * 100) / 100}
-                display={`${scenario.movePct > 0 ? "+" : ""}${scenario.movePct.toFixed(1)}%`}
-                onCommit={(next) => {
-                  const price = plan.spot * (1 + next / 100);
-                  if (price > 0) setTarget(price);
-                }}
-                className={cn(
-                  "mr-1 h-6 w-14 rounded-md border border-transparent text-[11px] hover:border-border focus:border-border",
-                  scenario.movePct < 0
-                    ? "text-rose-600 dark:text-rose-400"
-                    : scenario.movePct > 0
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-muted-foreground"
-                )}
-              />
-              <div className="inline-flex items-center rounded-md border border-border bg-background">
-                <button
-                  type="button"
-                  aria-label="Lower price"
-                  className="px-1.5 py-1 text-muted-foreground hover:text-foreground"
-                  onClick={() =>
-                    setTarget(Math.max(minSpot, scenario.price - nudge))
-                  }
-                >
-                  <Minus className="size-3" />
-                </button>
-                <InlineNumberInput
-                  ariaLabel={`${symbol} target price`}
-                  value={scenario.price}
-                  display={formatSpot(scenario.price)}
-                  onCommit={setTarget}
-                  className="h-6 w-20 border-x border-border px-2 text-foreground"
-                />
-                <button
-                  type="button"
-                  aria-label="Raise price"
-                  className="px-1.5 py-1 text-muted-foreground hover:text-foreground"
-                  onClick={() =>
-                    setTarget(Math.min(maxSpot, scenario.price + nudge))
-                  }
-                >
-                  <Plus className="size-3" />
-                </button>
-              </div>
-              <button
-                type="button"
-                aria-label="Reset price"
-                disabled={!moved}
-                className="ml-0.5 rounded-md p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                onClick={() => setTarget(null)}
-              >
-                <RotateCcw className="size-3.5" />
-              </button>
-            </div>
-          </div>
-          <Track
-            ariaLabel={`${symbol} price`}
-            min={minSpot}
-            max={maxSpot}
-            step={spotStep}
-            value={scenario.price}
-            onChange={setTarget}
-            fillFrom={plan.spot}
-            fillClass={fillClass}
-            markers={[
-              { at: plan.spot, label: "spot", className: "bg-muted-foreground/60" },
-              ...stopLevels.map((level) => ({
-                at: level,
-                label: `stop-${level}`,
-                className: "bg-rose-500",
-              })),
-            ]}
-          />
-          <div
-            className={cn(
-              "flex justify-between text-[10px] text-muted-foreground",
-              NUMERIC_CLASS
-            )}
-          >
-            <span>{formatSpot(minSpot)}</span>
-            {stopLevels.length ? (
-              <span className="text-rose-600/80 dark:text-rose-400/80">
-                ▍stop {stopLevels.map(formatSpot).join(" / ")}
-              </span>
-            ) : null}
-            <span>{formatSpot(maxSpot)}</span>
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-foreground">Date</span>
-            <div className="flex items-center gap-1">
-              <span className="text-[11px] text-muted-foreground">
-                {format(scenario.when, "EEE, d MMM")} ·{" "}
-                <span className={NUMERIC_CLASS}>{scenario.daysLeft}d</span> left
-              </span>
-              <button
-                type="button"
-                aria-label="Reset date"
-                disabled={dayOffset === 0}
-                className="ml-0.5 rounded-md p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"
-                onClick={() => setDayOffset(0)}
-              >
-                <RotateCcw className="size-3.5" />
-              </button>
-            </div>
-          </div>
-          <Track
-            ariaLabel="Days forward"
-            min={0}
-            max={Math.max(plan.daysLeft, 1)}
-            step={1}
-            value={Math.min(plan.daysLeft, dayOffset)}
-            onChange={setDayOffset}
-            fillFrom={0}
-            fillClass="bg-sky-500/70"
-          />
-          <div className="flex justify-between text-[10px] text-muted-foreground">
-            <span>Today · {format(parseISO(plan.asOf), "d MMM")}</span>
-            <span>Expiry · {format(parseISO(plan.expiry), "d MMM")}</span>
-          </div>
-        </div>
-      </div>
+      <ExitPlanSimulator
+        plan={plan}
+        symbol={symbol}
+        price={target}
+        dayOffset={dayOffset}
+        onPriceChange={setTarget}
+        onDayOffsetChange={setDayOffset}
+      />
     </section>
   );
 }

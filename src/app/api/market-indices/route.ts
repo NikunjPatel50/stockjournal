@@ -10,6 +10,8 @@ import { fetchYahooQuoteWithOhlc } from "@/lib/yahoo-equity-quote";
 import { anyMajorIndexMarketOpen } from "@/lib/major-market-indices";
 import { isListingMarketOpen } from "@/lib/listing-market-hours";
 
+export const maxDuration = 20;
+
 const CACHE_TTL_OPEN_MS = 2_000;
 const CACHE_TTL_CLOSED_MS = 30_000;
 let cache: {

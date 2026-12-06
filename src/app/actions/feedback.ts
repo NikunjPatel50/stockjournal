@@ -1,15 +1,13 @@
 "use server";
 
+import { insertFeedback } from "@/lib/db/feedback";
 import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_MAX_CHARS,
   type FeedbackCategory,
 } from "@/lib/feedback";
 import { notifyFeedbackInbox } from "@/lib/feedback-email";
-import {
-  createSupabaseServerClient,
-  getCurrentUser,
-} from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/session";
 
 type FeedbackInput = {
   name: string;
@@ -26,24 +24,23 @@ async function persistFeedback(
   input: FeedbackInput,
   userId: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("feedback_submissions").insert({
-    user_id: userId,
-    email: input.email,
-    name: input.name,
-    category: input.category,
-    message: input.message,
-  });
-
-  if (error) {
-    console.error("[feedback] database insert failed:", error.message);
+  try {
+    await insertFeedback({
+      user_id: userId,
+      email: input.email,
+      name: input.name,
+      category: input.category,
+      message: input.message,
+    });
+    return { ok: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Insert failed";
+    console.error("[feedback] database insert failed:", message);
     return {
       ok: false,
       error: "We couldn't save your feedback. Please try again in a moment.",
     };
   }
-
-  return { ok: true };
 }
 
 export async function submitFeedbackAction(input: FeedbackInput) {

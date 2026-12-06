@@ -4,18 +4,17 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Database,
-  Gauge,
   KeyRound,
+  Layers,
+  LineChart,
   Palette,
-  Tags,
   UserRound,
 } from "lucide-react";
-import { CustomizationSettings } from "@/components/settings/customization-settings";
+import { DeskSettingsPanel } from "@/components/settings/desk-settings-panel";
 import { DataSettings } from "@/components/settings/data-settings";
 import { DisplaySettings } from "@/components/settings/display-settings";
 import { PasswordSettings } from "@/components/settings/password-settings";
 import { ProfileSettings } from "@/components/settings/profile-settings";
-import { RiskSettings } from "@/components/settings/risk-settings";
 import { AppPageHeader } from "@/components/app-page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -27,68 +26,84 @@ const NAV = [
     label: "Profile & account",
     description: "Name, currency, balance",
     icon: UserRound,
+    section: "account" as const,
   },
   {
     value: "password",
     label: "Password",
     description: "Sign-in security",
     icon: KeyRound,
+    section: "account" as const,
   },
   {
-    value: "risk",
-    label: "Trading & risk",
-    description: "Commissions and limits",
-    icon: Gauge,
+    value: "stocks",
+    label: "Stocks desk",
+    description: "Risk, journal, alerts",
+    icon: LineChart,
+    section: "desk" as const,
   },
   {
-    value: "customization",
-    label: "Journal",
-    description: "Tags and strategies",
-    icon: Tags,
+    value: "options",
+    label: "Options desk",
+    description: "Exit plan, verdict, tags",
+    icon: Layers,
+    section: "desk" as const,
   },
   {
     value: "display",
     label: "Display",
     description: "Theme and layout",
     icon: Palette,
+    section: "account" as const,
   },
   {
     value: "data",
     label: "Data",
     description: "Backup and export",
     icon: Database,
+    section: "account" as const,
   },
 ] as const;
 
 type TabValue = (typeof NAV)[number]["value"];
 
-function isTabValue(value: string | null): value is TabValue {
-  return NAV.some((item) => item.value === value);
+const LEGACY_TAB: Record<string, TabValue> = {
+  risk: "stocks",
+  customization: "options",
+};
+
+function resolveTab(value: string | null): TabValue {
+  if (value && value in LEGACY_TAB) {
+    return LEGACY_TAB[value];
+  }
+  if (value && NAV.some((item) => item.value === value)) {
+    return value as TabValue;
+  }
+  return "profile";
 }
 
 export default function SettingsPage() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const [tab, setTab] = useState<TabValue>(
-    isTabValue(tabParam) ? tabParam : "profile"
-  );
+  const [tab, setTab] = useState<TabValue>(() => resolveTab(tabParam));
 
   useEffect(() => {
-    if (isTabValue(tabParam)) setTab(tabParam);
+    setTab(resolveTab(tabParam));
   }, [tabParam]);
+
+  let lastSection: (typeof NAV)[number]["section"] | null = null;
 
   return (
     <div className={APP_PAGE_SHELL_CLASS}>
-      <AppPageHeader
-        eyebrow="Workspace"
-        title="Settings"
-      />
+      <AppPageHeader eyebrow="Workspace" title="Settings" />
 
       <div className="overflow-hidden rounded-lg border border-border bg-card shadow-none lg:flex">
         <Tabs
           value={tab}
           onValueChange={(value) => {
-            if (isTabValue(value)) setTab(value);
+            if (NAV.some((item) => item.value === value)) {
+              setTab(value as TabValue);
+            }
           }}
           orientation="vertical"
           className="w-full gap-0 lg:flex-row"
@@ -101,31 +116,45 @@ export default function SettingsPage() {
               {NAV.map((item) => {
                 const Icon = item.icon;
                 const active = tab === item.value;
+                const showDeskHeading =
+                  item.section === "desk" && lastSection !== "desk";
+                lastSection = item.section;
+
                 return (
-                  <TabsTrigger
-                    key={item.value}
-                    value={item.value}
-                    className={cn(
-                      "h-auto w-full shrink-0 flex-col items-start gap-0.5 rounded-md border border-transparent px-3 py-2.5 text-left after:hidden lg:shrink",
-                      "data-active:border-border/60 data-active:bg-background data-active:shadow-sm",
-                      "hover:bg-background/60"
-                    )}
-                  >
-                    <span className="flex w-full items-center gap-2 text-sm font-medium whitespace-nowrap">
-                      <Icon
-                        className={cn(
-                          "size-4 shrink-0",
-                          active
-                            ? "text-foreground"
-                            : "text-muted-foreground"
-                        )}
-                      />
-                      {item.label}
-                    </span>
-                    <span className="hidden w-full pl-6 text-xs font-normal text-muted-foreground lg:block">
-                      {item.description}
-                    </span>
-                  </TabsTrigger>
+                  <div key={item.value} className="contents">
+                    {showDeskHeading ? (
+                      <p className="mt-2 hidden px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground lg:block">
+                        Trading desks
+                      </p>
+                    ) : null}
+                    <TabsTrigger
+                      value={item.value}
+                      className={cn(
+                        "h-auto w-full shrink-0 flex-col items-start gap-0.5 rounded-md border border-transparent px-3 py-2.5 text-left after:hidden lg:shrink",
+                        "data-active:border-border/60 data-active:bg-background data-active:shadow-sm",
+                        "hover:bg-background/60",
+                        item.section === "desk" &&
+                          "data-active:border-emerald-500/30 data-active:bg-emerald-500/5"
+                      )}
+                    >
+                      <span className="flex w-full items-center gap-2 text-sm font-medium whitespace-nowrap">
+                        <Icon
+                          className={cn(
+                            "size-4 shrink-0",
+                            active
+                              ? item.section === "desk"
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-foreground"
+                              : "text-muted-foreground"
+                          )}
+                        />
+                        {item.label}
+                      </span>
+                      <span className="hidden w-full pl-6 text-xs font-normal text-muted-foreground lg:block">
+                        {item.description}
+                      </span>
+                    </TabsTrigger>
+                  </div>
                 );
               })}
             </TabsList>
@@ -138,11 +167,11 @@ export default function SettingsPage() {
             <TabsContent value="password" className="mt-0 p-4 sm:p-6">
               {tab === "password" ? <PasswordSettings /> : null}
             </TabsContent>
-            <TabsContent value="risk" className="mt-0 p-4 sm:p-6">
-              {tab === "risk" ? <RiskSettings /> : null}
+            <TabsContent value="stocks" className="mt-0 p-4 sm:p-6">
+              {tab === "stocks" ? <DeskSettingsPanel desk="stocks" /> : null}
             </TabsContent>
-            <TabsContent value="customization" className="mt-0 p-4 sm:p-6">
-              {tab === "customization" ? <CustomizationSettings /> : null}
+            <TabsContent value="options" className="mt-0 p-4 sm:p-6">
+              {tab === "options" ? <DeskSettingsPanel desk="options" /> : null}
             </TabsContent>
             <TabsContent value="display" className="mt-0 p-4 sm:p-6">
               {tab === "display" ? <DisplaySettings /> : null}

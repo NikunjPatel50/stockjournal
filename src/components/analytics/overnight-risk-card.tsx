@@ -25,6 +25,7 @@ import {
 } from "@/lib/overnight-risk";
 import type { CurrencyCode } from "@/lib/settings";
 import { DEFAULT_CURRENCY } from "@/lib/settings";
+import { PillSegment } from "@/components/ui/pill-segment";
 import { cn, NUMERIC_CLASS } from "@/lib/utils";
 
 const SLICE_COLORS = [
@@ -155,38 +156,25 @@ function ExposureViewToggle({
   onChange: (value: ExposureView) => void;
 }) {
   return (
-    <div
-      role="group"
+    <PillSegment
+      layoutId="overnight-exposure-view"
       aria-label="Overnight exposure view"
-      className="inline-flex items-center gap-0.5 rounded-lg bg-muted/40 p-0.5"
-    >
-      {EXPOSURE_VIEW_OPTIONS.map(({ value: optionValue, label, icon: Icon }) => {
-        const active = value === optionValue;
-        return (
-          <button
-            key={optionValue}
-            type="button"
-            aria-pressed={active}
-            aria-label={`${label} view`}
-            title={label}
-            onClick={() => onChange(optionValue)}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
-              active
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-background/40 hover:text-foreground"
-            )}
-          >
+      value={value}
+      onValueChange={onChange}
+      options={EXPOSURE_VIEW_OPTIONS.map(({ value: optionValue, label, icon: Icon }) => ({
+        value: optionValue,
+        label: (
+          <>
             <Icon
               className="size-3.5 shrink-0"
-              strokeWidth={active ? 2.25 : 2}
+              strokeWidth={value === optionValue ? 2.25 : 2}
               aria-hidden
             />
             <span className="hidden min-[420px]:inline">{label}</span>
-          </button>
-        );
-      })}
-    </div>
+          </>
+        ),
+      }))}
+    />
   );
 }
 

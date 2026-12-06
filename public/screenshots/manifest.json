@@ -1,0 +1,36 @@
+{
+  "baseUrl": "http://localhost:3100",
+  "generatedAt": "2026-11-05T05:28:19.159Z",
+  "screenshots": [
+    {
+      "name": "dashboard.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "name": "journal.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "name": "analytics.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "name": "calendar.png",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "name": "dashboard-mobile.png",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "share-card.png",
+      "width": 1344,
+      "height": 708
+    }
+  ]
+}

@@ -12,15 +12,19 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
+    // Chart screenshots travel with the journal on each cloud save.
+    serverActions: {
+      bodySizeLimit: "20mb",
+    },
     // Clarity replays fetch stylesheets later. Hashed CSS files from an
     // older deploy 404, so recordings render as unstyled HTML. Inlining
     // puts the CSS in the DOM snapshot Clarity already stores.
     inlineCss: true,
-    // Pages are client components fed by providers, so a cached RSC shell
-    // stays valid; revisiting a tab skips the server round trip.
+    // Keep RSC fresh after deploys. A 60s client cache was serving the
+    // previous build's chunks and blanked /pnl after each restart.
     staleTimes: {
-      dynamic: 60,
-      static: 300,
+      dynamic: 0,
+      static: 30,
     },
     optimizePackageImports: [
       "lucide-react",

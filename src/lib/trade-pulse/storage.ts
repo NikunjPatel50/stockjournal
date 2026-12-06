@@ -1,4 +1,7 @@
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  listTradePulseNotesForUserOnDate,
+  upsertTradePulseNote as upsertTradePulseNoteRow,
+} from "@/lib/db/trade-pulse-notes";
 import {
   mapTradePulseNoteRow,
   pulseDateKey,
@@ -10,43 +13,49 @@ import {
 export async function upsertTradePulseNote(
   input: TradePulseNoteInsert
 ): Promise<TradePulseNoteRecord | null> {
-  const supabase = createSupabaseAdminClient();
-  const { data, error } = await supabase
-    .from("trade_pulse_notes")
-    .upsert(toTradePulseNoteRow(input), {
-      onConflict: "user_id,trade_id,pulse_date",
-    })
-    .select("*")
-    .single();
+  try {
+    const row = toTradePulseNoteRow(input);
+    await upsertTradePulseNoteRow({
+      user_id: row.user_id,
+      trade_id: row.trade_id,
+      ticker: row.ticker,
+      note: row.note,
+      primary_signal: row.primary_signal,
+      pulse_date: row.pulse_date,
+      market_snapshot: row.market_snapshot,
+      news_snapshot: row.news_snapshot,
+      generated_at: row.generated_at,
+    });
 
-  if (error || !data) {
-    console.error("[trade-pulse] upsert failed", error?.message);
+    const notes = await listTradePulseNotesForUserOnDate(
+      row.user_id,
+      row.pulse_date
+    );
+    const match = notes.find((n) => n.trade_id === row.trade_id);
+    if (!match) return null;
+
+    return mapTradePulseNoteRow(match as Parameters<typeof mapTradePulseNoteRow>[0]);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "upsert failed";
+    console.error("[trade-pulse] upsert failed", message);
     return null;
   }
-
-  return mapTradePulseNoteRow(data as Parameters<typeof mapTradePulseNoteRow>[0]);
 }
 
 export async function fetchTradePulseNotesForUser(
   userId: string,
   pulseDate: string = pulseDateKey()
 ): Promise<TradePulseNoteRecord[]> {
-  const supabase = createSupabaseAdminClient();
-  const { data, error } = await supabase
-    .from("trade_pulse_notes")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("pulse_date", pulseDate)
-    .order("generated_at", { ascending: false });
-
-  if (error || !data) {
-    console.error("[trade-pulse] fetch failed", error?.message);
+  try {
+    const data = await listTradePulseNotesForUserOnDate(userId, pulseDate);
+    return data.map((row) =>
+      mapTradePulseNoteRow(row as Parameters<typeof mapTradePulseNoteRow>[0])
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "fetch failed";
+    console.error("[trade-pulse] fetch failed", message);
     return [];
   }
-
-  return data.map((row) =>
-    mapTradePulseNoteRow(row as Parameters<typeof mapTradePulseNoteRow>[0])
-  );
 }
 
 export async function fetchTodayTradePulseNotesForUser(

@@ -1,25 +1,32 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { mapSupabaseUser } from "@/lib/supabase/types";
+import { APIError } from "better-auth/api";
+import { auth } from "@/lib/auth";
+import {
+  requestPasswordResetOtp,
+  resetPasswordWithOtp,
+  sendVerificationOtp,
+  verifyEmailOtp,
+} from "@/lib/auth-otp";
+import { mapBetterAuthUser } from "@/lib/session";
 
-function appUrl(path: string) {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-  return new URL(path, base).toString();
-}
-
-function authErrorMessage(
-  error: { message?: string } | null,
-  fallback: string
-) {
-  return error?.message?.trim() || fallback;
+function authErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof APIError) {
+    return error.message?.trim() || fallback;
+  }
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: string }).message;
+    if (message?.trim()) return message.trim();
+  }
+  return fallback;
 }
 
 function needsEmailVerification(message: string) {
   const lower = message.toLowerCase();
   return (
-    lower.includes("email not confirmed") ||
+    lower.includes("email not verified") ||
     lower.includes("not verified") ||
     lower.includes("verify")
   );
@@ -29,13 +36,34 @@ export async function signInAction(input: {
   email: string;
   password: string;
 }) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: input.email,
-    password: input.password,
-  });
+  try {
+    const result = await auth.api.signInEmail({
+      body: {
+        email: input.email,
+        password: input.password,
+      },
+      headers: await headers(),
+    });
 
-  if (error || !data.user) {
+    const user = result.user;
+    if (!user) {
+      return { ok: false as const, error: "Sign in failed" };
+    }
+
+    if (!user.emailVerified) {
+      await sendVerificationOtp({
+        email: input.email,
+        type: "email-verification",
+      });
+      return {
+        ok: false as const,
+        error: "Verify your email with the 6-digit code we sent you.",
+        needsVerification: true,
+      };
+    }
+
+    return { ok: true as const, user: mapBetterAuthUser(user) };
+  } catch (error) {
     const message = authErrorMessage(error, "Sign in failed");
     return {
       ok: false as const,
@@ -43,19 +71,6 @@ export async function signInAction(input: {
       needsVerification: needsEmailVerification(message),
     };
   }
-
-  const user = mapSupabaseUser(data.user);
-  if (!user.emailVerified) {
-    await supabase.auth.signOut();
-    await supabase.auth.resend({ type: "signup", email: input.email });
-    return {
-      ok: false as const,
-      error: "Verify your email with the 6-digit code we sent you.",
-      needsVerification: true,
-    };
-  }
-
-  return { ok: true as const, user };
 }
 
 export async function signUpAction(input: {
@@ -63,114 +78,91 @@ export async function signUpAction(input: {
   password: string;
   name: string;
 }) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.signUp({
-    email: input.email,
-    password: input.password,
-    options: {
-      data: { full_name: input.name },
-      emailRedirectTo: appUrl("/login"),
-    },
-  });
+  try {
+    await auth.api.signUpEmail({
+      body: {
+        email: input.email,
+        password: input.password,
+        name: input.name,
+      },
+      headers: await headers(),
+    });
 
-  if (error) {
+    await sendVerificationOtp({
+      email: input.email,
+      type: "email-verification",
+    });
+
+    return {
+      ok: true as const,
+      requireEmailVerification: true as const,
+      email: input.email,
+    };
+  } catch (error) {
     return {
       ok: false as const,
       error: authErrorMessage(error, "Sign up failed"),
     };
   }
-
-  if (!data.user) {
-    return { ok: false as const, error: "Sign up failed" };
-  }
-
-  await supabase.auth.signOut();
-
-  const { error: resendError } = await supabase.auth.resend({
-    type: "signup",
-    email: input.email,
-  });
-
-  if (resendError) {
-    return {
-      ok: false as const,
-      error: authErrorMessage(
-        resendError,
-        "Account created but we could not send a verification code. Try again shortly."
-      ),
-    };
-  }
-
-  return {
-    ok: true as const,
-    requireEmailVerification: true as const,
-    email: input.email,
-  };
 }
 
 export async function verifyEmailAction(input: {
   email: string;
   otp: string;
 }) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.verifyOtp({
-    email: input.email,
-    token: input.otp,
-    type: "email",
-  });
-
-  if (error || !data.user) {
-    const fallback = await supabase.auth.verifyOtp({
+  try {
+    const result = await verifyEmailOtp({
       email: input.email,
-      token: input.otp,
-      type: "signup",
+      otp: input.otp,
     });
-    if (fallback.error || !fallback.data.user) {
+
+    if (!result.user) {
       return {
         ok: false as const,
-        error: authErrorMessage(
-          error ?? fallback.error,
-          "Invalid or expired verification code"
-        ),
+        error: "Invalid or expired verification code",
       };
     }
-    return { ok: true as const, user: mapSupabaseUser(fallback.data.user) };
-  }
 
-  return { ok: true as const, user: mapSupabaseUser(data.user) };
+    return {
+      ok: true as const,
+      user: mapBetterAuthUser({
+        ...result.user,
+        createdAt: new Date(result.user.createdAt),
+      }),
+    };
+  } catch (error) {
+    return {
+      ok: false as const,
+      error: authErrorMessage(error, "Invalid or expired verification code"),
+    };
+  }
 }
 
 export async function resendVerificationAction(input: { email: string }) {
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.resend({
-    type: "signup",
-    email: input.email,
-  });
-
-  if (error) {
+  try {
+    await sendVerificationOtp({
+      email: input.email,
+      type: "email-verification",
+    });
+    return { ok: true as const };
+  } catch (error) {
     return {
       ok: false as const,
       error: authErrorMessage(error, "Could not resend verification code"),
     };
   }
-
-  return { ok: true as const };
 }
 
 export async function sendResetPasswordAction(input: { email: string }) {
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(input.email, {
-    redirectTo: appUrl("/login"),
-  });
-
-  if (error) {
+  try {
+    await requestPasswordResetOtp(input.email);
+    return { ok: true as const };
+  } catch (error) {
     return {
       ok: false as const,
       error: authErrorMessage(error, "Could not send reset code"),
     };
   }
-
-  return { ok: true as const };
 }
 
 export async function resetPasswordWithOtpAction(input: {
@@ -178,45 +170,27 @@ export async function resetPasswordWithOtpAction(input: {
   code: string;
   newPassword: string;
 }) {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.verifyOtp({
-    email: input.email,
-    token: input.code,
-    type: "recovery",
-  });
-
-  if (error || !data.session) {
+  try {
+    await resetPasswordWithOtp({
+      email: input.email,
+      otp: input.code,
+      password: input.newPassword,
+    });
+    return { ok: true as const };
+  } catch (error) {
     return {
       ok: false as const,
       error: authErrorMessage(error, "Invalid or expired reset code"),
     };
   }
-
-  const { error: resetError } = await supabase.auth.updateUser({
-    password: input.newPassword,
-  });
-
-  if (resetError) {
-    return {
-      ok: false as const,
-      error: authErrorMessage(resetError, "Could not reset password"),
-    };
-  }
-
-  return { ok: true as const };
 }
 
 export async function changePasswordAction(input: {
   code: string;
   newPassword: string;
 }) {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user?.email) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user?.email) {
     return {
       ok: false as const,
       error: "You must be signed in to change your password",
@@ -224,34 +198,28 @@ export async function changePasswordAction(input: {
   }
 
   return resetPasswordWithOtpAction({
-    email: user.email,
+    email: session.user.email,
     code: input.code,
     newPassword: input.newPassword,
   });
 }
 
 export async function sendChangePasswordCodeAction() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user?.email) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user?.email) {
     return {
       ok: false as const,
       error: "You must be signed in to change your password",
     };
   }
 
-  const result = await sendResetPasswordAction({ email: user.email });
+  const result = await sendResetPasswordAction({ email: session.user.email });
   if (!result.ok) return result;
 
-  return { ok: true as const, email: user.email };
+  return { ok: true as const, email: session.user.email };
 }
 
 export async function signOutAction() {
-  const supabase = await createSupabaseServerClient();
-  await supabase.auth.signOut();
+  await auth.api.signOut({ headers: await headers() });
   redirect("/login");
 }

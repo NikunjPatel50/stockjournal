@@ -72,11 +72,17 @@ type SymbolRequest = {
   listingMarket: ListingMarketId;
 };
 
+/** Options positions are marked off the underlying stock, so they share its quote. */
+function quoteAssetClass(assetClass: JournalTrade["assetClass"]) {
+  const normalized = normalizeQuoteAssetClass(assetClass);
+  return normalized === "Options" ? "Equities" : normalized;
+}
+
 function uniqueSymbolRequests(trades: JournalTrade[], currency: CurrencyCode) {
   const seen = new Set<string>();
   const out: SymbolRequest[] = [];
   for (const trade of trades) {
-    const assetClass = normalizeQuoteAssetClass(trade.assetClass);
+    const assetClass = quoteAssetClass(trade.assetClass);
     const key = quoteLookupKey(trade.ticker, assetClass);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -262,10 +268,6 @@ export function useMarketQuotesPoller(
       );
       if (changedKeys.length === 0) return false;
 
-      for (const key of changedKeys) {
-        sessionAdjustedRef.current.delete(`${key}:closed`);
-      }
-
       quotesRef.current = merged;
       setState((prev) => ({
         ...prev,
@@ -364,6 +366,7 @@ export function useMarketQuotesPoller(
           currency,
           equityExchange: defaultEquityExchangeForCurrency(currency),
         }),
+        signal: AbortSignal.timeout(12_000),
       });
 
       const data = (await res.json()) as {
@@ -516,7 +519,7 @@ export function useMarketQuotesPoller(
 
   const getQuote = useCallback(
     (trade: JournalTrade) => {
-      const assetClass = normalizeQuoteAssetClass(trade.assetClass);
+      const assetClass = quoteAssetClass(trade.assetClass);
       const key = quoteLookupKey(trade.ticker, assetClass);
       const quote = quotesRef.current[key] ?? null;
       if (!quote) return null;
@@ -530,19 +533,14 @@ export function useMarketQuotesPoller(
         listingMarket
       );
 
-      if (sessionOpen) return quote;
-
       const cacheKey = `${key}:closed`;
-      const cached = sessionAdjustedRef.current.get(cacheKey);
-      if (
-        cached &&
-        cached.price === quote.price &&
-        cached.changePercent === quote.changePercent &&
-        cached.timestamp === quote.timestamp &&
-        cached.isLive === false
-      ) {
-        return cached;
+      if (sessionOpen) {
+        sessionAdjustedRef.current.set(cacheKey, quote);
+        return quote;
       }
+
+      const cached = sessionAdjustedRef.current.get(cacheKey);
+      if (cached) return cached;
 
       const adjusted = { ...quote, isLive: false };
       sessionAdjustedRef.current.set(cacheKey, adjusted);
@@ -592,10 +590,7 @@ export function useTradeQuote(
 
   const key = useMemo(
     () =>
-      quoteLookupKey(
-        trade.ticker,
-        normalizeQuoteAssetClass(trade.assetClass)
-      ),
+      quoteLookupKey(trade.ticker, quoteAssetClass(trade.assetClass)),
     [trade.ticker, trade.assetClass]
   );
 

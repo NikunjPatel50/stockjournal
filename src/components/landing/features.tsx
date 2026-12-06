@@ -28,7 +28,7 @@ const features = [
     icon: BookOpen,
     title: "Trading journal",
     description:
-      "Add and edit equities, options, forex, and crypto. Active and closed trades, strategies, tags, stops, targets, live P&L, notes, chart screenshots, and customizable columns.",
+      "Add and edit stock and options trades. Active and closed trades, strategies, tags, stops, targets, live P&L, notes, chart screenshots, and customizable columns.",
   },
   {
     icon: Share2,
@@ -60,7 +60,7 @@ export function LandingFeatures() {
             Everything you see after you sign in
           </h2>
           <p className="mt-3 text-sm text-muted-foreground sm:text-base">
-            Dashboard, Journal, Analytics, Calendar, Settings, and Feedback — the same screens
+            Dashboard, Journal, Analytics, Calendar, Settings, and Feedback. The same screens
             as{" "}
             <span className="font-medium text-foreground">swingtradinglog.com</span>
             , included free. What&apos;s next is on the{" "}

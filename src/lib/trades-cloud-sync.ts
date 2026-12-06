@@ -8,6 +8,17 @@ import type { JournalTrade } from "@/lib/journal-types";
 
 const LOCAL_SYNC_META_PREFIX = "swingtradinglog_trades_sync_v1_";
 
+/** Bumped on every local create, edit, or delete. In-flight syncs must not write over a newer one. */
+let journalEditVersion = 0;
+
+export function noteJournalEdit() {
+  journalEditVersion += 1;
+}
+
+export function currentJournalEditVersion() {
+  return journalEditVersion;
+}
+
 export function getLocalTradesSyncTime(userId: string): number {
   if (typeof window === "undefined") return 0;
   const raw = localStorage.getItem(`${LOCAL_SYNC_META_PREFIX}${userId}`);
@@ -29,19 +40,19 @@ function isActiveTrade(trade: JournalTrade): boolean {
   return (trade.status ?? "Closed") === "Active";
 }
 
-function isClosedTradeWithExit(trade: JournalTrade): boolean {
-  return (trade.status ?? "Closed") === "Closed" && trade.exitPrice > 0;
+function isClosedTrade(trade: JournalTrade): boolean {
+  return (trade.status ?? "Closed") === "Closed";
 }
 
-/** Prefer a real closed exit over a stale active copy when snapshots disagree. */
+/** Prefer a closed copy over a stale open one when snapshots disagree. */
 export function mergeJournalTradePair(
   local: JournalTrade,
   remote: JournalTrade,
   localTime: number,
   remoteTime: number
 ): JournalTrade {
-  const localClosed = isClosedTradeWithExit(local);
-  const remoteClosed = isClosedTradeWithExit(remote);
+  const localClosed = isClosedTrade(local);
+  const remoteClosed = isClosedTrade(remote);
   const localActive = isActiveTrade(local);
   const remoteActive = isActiveTrade(remote);
 
@@ -63,17 +74,26 @@ export function mergeJournalTradePair(
   return localTime >= remoteTime ? local : remote;
 }
 
-function mergeTradesByRecency(
+/**
+ * The newer snapshot owns the set of ids. A create stays, and a delete stays.
+ * An unsynced browser (local time 0) still unions, so a first sign-in cannot
+ * drop trades that have never been pushed.
+ */
+export function mergeTradesByRecency(
   local: JournalTrade[],
   localTime: number,
   remote: JournalTrade[],
   remoteTime: number
 ): JournalTrade[] {
+  const localSynced = localTime > 0;
+  const localOwnsSet = localSynced && localTime >= remoteTime;
+  const remoteOwnsSet = localSynced && remoteTime > localTime;
+
   if (local.length === 0 && remote.length > 0) {
-    return remoteTime >= localTime ? remote : local;
+    return localOwnsSet ? local : remote;
   }
   if (remote.length === 0 && local.length > 0) {
-    return localTime >= remoteTime ? local : remote;
+    return remoteOwnsSet ? remote : local;
   }
 
   const localById = new Map(local.map((trade) => [trade.id, trade]));
@@ -91,7 +111,11 @@ function mergeTradesByRecency(
       continue;
     }
 
-    merged.push(localTrade ?? remoteTrade!);
+    if (localTrade && remoteOwnsSet) continue;
+    if (remoteTrade && localOwnsSet) continue;
+
+    const side = localTrade ?? remoteTrade;
+    if (side) merged.push(side);
   }
 
   return merged;
@@ -113,11 +137,27 @@ export async function pushTradesToCloud(
   userId: string,
   trades: JournalTrade[]
 ): Promise<boolean> {
-  const result = await saveCloudJournalTrades(trades);
+  const version = journalEditVersion;
+  const cloud = await pullTradesFromCloud();
+  if (journalEditVersion !== version) return false;
+
+  const payload =
+    cloud && cloud.trades.length > 0
+      ? mergeTradesByRecency(
+          trades,
+          getLocalTradesSyncTime(userId),
+          cloud.trades,
+          cloud.updatedAtMs || 0
+        )
+      : trades;
+  if (journalEditVersion !== version) return false;
+
+  const result = await saveCloudJournalTrades(payload);
   if (!result.ok) {
     console.warn("[trades-cloud-sync] push failed", result.error);
     return false;
   }
+  if (journalEditVersion !== version) return true;
   setLocalTradesSyncTime(userId, Date.now());
   return true;
 }

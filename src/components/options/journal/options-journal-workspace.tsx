@@ -16,19 +16,25 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useOptionChainMarks } from "@/hooks/use-option-chain-marks";
+import { listedUnderlyingSpot } from "@/lib/option-chain-marks";
+import { useMarketQuotes } from "@/hooks/use-market-quotes";
 import { useJournalTrades } from "@/components/journal-trades-provider";
 import { useRegionTrades } from "@/components/journal/journal-market-provider";
 import { enrichSavedTradeFundamentals } from "@/lib/trade-fundamentals";
-import type { JournalTrade } from "@/lib/journal-types";
+import { formatMarketPrice, type JournalTrade } from "@/lib/journal-types";
 import {
   computeOptionsJournalSummary,
   emptyOptionsJournalFilters,
   filterOptionsPositions,
   optionsPositionFromTrade,
+  withPositionPnl,
   type OptionsJournalFilters,
   type OptionsPositionView,
 } from "@/lib/options-journal";
+import { optionsPositionProfit } from "@/lib/options-spread-mark";
 import { APP_PAGE_SHELL_CLASS } from "@/lib/app-shell";
+import { cn } from "@/lib/utils";
 
 const AddTradeModal = dynamic(
   () =>
@@ -73,6 +79,7 @@ function optionsTradesToCsv(positions: OptionsPositionView[]) {
 export function OptionsJournalWorkspace() {
   const { trades: allTrades, setTrades } = useJournalTrades();
   const { trades: regionTrades, currency } = useRegionTrades();
+  const { getQuote, quoteRevision } = useMarketQuotes();
   const [filters, setFilters] = useState<OptionsJournalFilters>(
     emptyOptionsJournalFilters()
   );
@@ -89,10 +96,24 @@ export function OptionsJournalWorkspace() {
     () => optionsPool.map(optionsPositionFromTrade),
     [optionsPool]
   );
+  const optionMarksRevision = useOptionChainMarks(positions);
+  const marked = useMemo(() => {
+    void quoteRevision;
+    void optionMarksRevision;
+    return withPositionPnl(positions, (position) =>
+      optionsPositionProfit(
+        position.source,
+        listedUnderlyingSpot(
+          position.underlying,
+          getQuote(position.source)?.price
+        )
+      )
+    );
+  }, [positions, getQuote, quoteRevision, optionMarksRevision]);
 
   const filtered = useMemo(
-    () => filterOptionsPositions(positions, filters),
-    [positions, filters]
+    () => filterOptionsPositions(marked, filters),
+    [marked, filters]
   );
 
   const openPositions = useMemo(
@@ -134,6 +155,15 @@ export function OptionsJournalWorkspace() {
     },
     [currency, setTrades]
   );
+  const handleExit = useCallback(
+    (trade: JournalTrade) => {
+      setTrades((prev) => prev.map((row) => (row.id === trade.id ? trade : row)));
+      toast.success(
+        `${trade.ticker} closed at ${formatMarketPrice(trade.exitPrice, currency)}`
+      );
+    },
+    [currency, setTrades]
+  );
 
   const confirmDelete = useCallback(() => {
     if (!deleteId) return;
@@ -162,7 +192,7 @@ export function OptionsJournalWorkspace() {
   }, []);
 
   return (
-    <div className={APP_PAGE_SHELL_CLASS}>
+    <div className={cn(APP_PAGE_SHELL_CLASS, "options-desk gap-3 sm:gap-4")}>
       <OptionsJournalHeader
         filters={filters}
         onFiltersChange={setFilters}
@@ -177,20 +207,22 @@ export function OptionsJournalWorkspace() {
         summary={summary}
         positions={filtered}
         currency={currency}
+        timeframe={filters.timeframe}
+        customFrom={filters.customFrom}
+        customTo={filters.customTo}
       />
 
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3">
         <OptionsPositionsTable
           title="Open Positions"
-          subtitle="Live structures with net premium and days to expiration."
           positions={openPositions}
           currency={currency}
           onEdit={openEdit}
           onDelete={setDeleteId}
+          onExit={handleExit}
         />
         <OptionsPositionsTable
           title="Closed & Assigned"
-          subtitle="Recently resolved trades—newest exits first."
           positions={closedPositions}
           currency={currency}
           collapsible

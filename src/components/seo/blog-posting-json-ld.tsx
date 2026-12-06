@@ -3,14 +3,18 @@ import { absoluteUrl } from "@/lib/site";
 import type { BlogFaqItem, BlogPost } from "@/lib/blog-posts";
 
 export function BlogPostingJsonLd({ post }: { post: BlogPost }) {
+  const url = absoluteUrl(`/blog/${post.slug}`);
   const schema: Record<string, unknown> = {
     "@context": "https://schema.org",
-    "@type": "BlogPosting",
-    headline: post.title,
-    description: post.description,
+    "@type": "Article",
+    headline: post.seo?.metaTitle ?? post.title,
+    description: post.seo?.metaDescription ?? post.description,
     datePublished: post.publishedAt,
     dateModified: post.publishedAt,
-    image: absoluteUrl(post.coverImage.src),
+    image: [absoluteUrl(post.coverImage.src)],
+    keywords: post.seo?.keywords?.join(", "),
+    articleSection: post.tags[0] ?? "Trading",
+    inLanguage: "en-US",
     author: {
       "@type": "Organization",
       name: "SwingTradingLog",
@@ -27,14 +31,11 @@ export function BlogPostingJsonLd({ post }: { post: BlogPost }) {
     },
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": absoluteUrl(`/blog/${post.slug}`),
+      "@id": url,
     },
-    keywords: post.seo?.keywords?.join(", "),
-    articleSection: post.tags[0],
-    wordCount: post.readMinutes * 200,
   };
 
-  return <JsonLd id={`blog-posting-json-ld-${post.slug}`} data={schema} />;
+  return <JsonLd id={`blog-article-json-ld-${post.slug}`} data={schema} />;
 }
 
 export function BlogFaqJsonLd({

@@ -70,6 +70,10 @@ export const WHAT_IS_SWING_TRADING_POST: BlogPost = {
         label: "Start a Swing Trading Journal",
         path: "/blog/how-to-start-a-swing-trading-journal",
       },
+      {
+        label: "Free Option Trading Journal",
+        path: "/blog/free-option-trading-journal",
+      },
       { label: "Features", path: "/features" },
       { label: "Preview the app", path: "/preview" },
     ],
@@ -170,7 +174,7 @@ export const WHAT_IS_SWING_TRADING_POST: BlogPost = {
     },
     {
       type: "p",
-      text: "Swing trading forex uses the same journal fields as equities: pair, direction, entry, stop, target, and notes. Option trading adds expiry and structure (spread vs naked). Gold trading and other commodities often swing on macro headlines; log the thesis so you can review whether you traded the chart or the narrative. SwingTradingLog supports equities, options, forex, and crypto in one online trading journal.",
+      text: "Swing trading forex uses the same journal fields as equities: pair, direction, entry, stop, target, and notes. Option trading adds expiry and structure (spread vs naked); log those in a /blog/free-option-trading-journal so legs stay attached to one position. Gold trading and other commodities often swing on macro headlines; log the thesis so you can review whether you traded the chart or the narrative. SwingTradingLog supports stocks and options in one online trading journal.",
     },
     {
       type: "h2",

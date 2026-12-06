@@ -5,7 +5,7 @@ import {
 } from "@/lib/journal-types";
 import type { CurrencyCode } from "@/lib/settings";
 import { DEFAULT_CURRENCY } from "@/lib/settings";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { query } from "@/lib/db/pool";
 import { detectAnomaly } from "@/lib/trade-pulse/anomaly";
 import { generateTradePulseNote } from "@/lib/trade-pulse/generate-note";
 import { getPositionMarketData } from "@/lib/trade-pulse/market-data";
@@ -61,31 +61,25 @@ function parseActivePositions(rows: UserSettingsRow[]): ActivePosition[] {
 }
 
 async function fetchAllActivePositions(): Promise<ActivePosition[]> {
-  const supabase = createSupabaseAdminClient();
-  const { data, error } = await supabase
-    .from("user_settings")
-    .select("user_id, currency, journal_trades");
+  const { rows } = await query<UserSettingsRow>(
+    `SELECT user_id, currency, journal_trades FROM public.user_settings`
+  );
 
-  if (error || !data) {
-    throw new Error(error?.message ?? "Could not load user settings for Trade Pulse");
-  }
-
-  return parseActivePositions(data as UserSettingsRow[]);
+  return parseActivePositions(rows);
 }
 
 async function fetchActivePositionsForUser(userId: string): Promise<ActivePosition[]> {
-  const supabase = createSupabaseAdminClient();
-  const { data, error } = await supabase
-    .from("user_settings")
-    .select("user_id, currency, journal_trades")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const { rows } = await query<UserSettingsRow>(
+    `SELECT user_id, currency, journal_trades FROM public.user_settings WHERE user_id = $1 LIMIT 1`,
+    [userId]
+  );
 
-  if (error || !data) {
-    throw new Error(error?.message ?? "Could not load your journal for Trade Pulse");
+  const data = rows[0];
+  if (!data) {
+    throw new Error("Could not load your journal for Trade Pulse");
   }
 
-  return parseActivePositions([data as UserSettingsRow]);
+  return parseActivePositions([data]);
 }
 
 function createEmptyJobResult(

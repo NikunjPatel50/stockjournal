@@ -52,8 +52,10 @@ export default async function ShareTradePage({ params }: PageProps) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={imageUrl}
-          alt={`${trade.ticker} trade card`}
-          className="mx-auto w-full max-w-2xl rounded-xl border border-zinc-800 shadow-2xl"
+          alt={`${trade.ticker} closed-trade share card showing P&L and hold duration`}
+          width={1200}
+          height={630}
+          className="mx-auto h-auto w-full max-w-2xl rounded-xl border border-zinc-800 shadow-2xl"
         />
         <p
           className={cn(

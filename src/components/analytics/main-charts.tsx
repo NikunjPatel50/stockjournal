@@ -299,23 +299,14 @@ export function MainCharts({ equity, weeklyPnl }: MainChartsProps) {
           onValueChange={setActiveTab}
           className="w-full"
         >
-          <TabsList className="mb-3 h-8 w-full shrink-0 justify-start bg-muted p-0.5 sm:w-auto">
-            <TabsTrigger
-              value="weekly"
-              className="h-7 px-2.5 text-xs data-active:font-semibold"
-            >
+          <TabsList variant="pill" className="mb-3 w-max max-w-full">
+            <TabsTrigger value="weekly" className="after:hidden">
               Weekly P&L
             </TabsTrigger>
-            <TabsTrigger
-              value="cumulative"
-              className="h-7 px-2.5 text-xs data-active:font-semibold"
-            >
+            <TabsTrigger value="cumulative" className="after:hidden">
               Cumulative P&L
             </TabsTrigger>
-            <TabsTrigger
-              value="drawdown"
-              className="h-7 px-2.5 text-xs data-active:font-semibold"
-            >
+            <TabsTrigger value="drawdown" className="after:hidden">
               Drawdown
             </TabsTrigger>
           </TabsList>

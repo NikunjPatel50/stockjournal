@@ -225,6 +225,7 @@ const NSE_FO_LOT_SIZE: Record<string, number> = {
 };
 
 const LOT_SYMBOL_ALIAS: Record<string, string> = {
+  "DREDDEY": "DRREDDY",
   "NIFTY50": "NIFTY",
   "NSEI": "NIFTY",
   "CNXNIFTY": "NIFTY",
@@ -236,6 +237,54 @@ const LOT_SYMBOL_ALIAS: Record<string, string> = {
 };
 
 const STANDARD_EQUITY_OPTION_LOT = 100;
+
+/** Index underlyings. Symbol search must not rewrite these to an ETF. */
+const INDEX_OPTION_UNDERLYINGS = new Set([
+  "NIFTY",
+  "BANKNIFTY",
+  "FINNIFTY",
+  "MIDCPNIFTY",
+  "SENSEX",
+  "BANKEX",
+]);
+
+/**
+ * ETFs that symbol search returns when the trader meant the index.
+ * Strikes and the spot at entry sit on the index, not the ETF price.
+ */
+const ETF_INDEX_UNDERLYING: Record<string, string> = {
+  NIFTYBEES: "NIFTY",
+  NIFTYIETF: "NIFTY",
+  SETFNIF50: "NIFTY",
+  BANKBEES: "BANKNIFTY",
+  SETFNIFBK: "BANKNIFTY",
+};
+
+export function optionUnderlyingSymbol(
+  ticker: string,
+  hint?: { spot?: number | null; strikes?: number[] }
+): string {
+  const code = normalizeEquityTicker(ticker).replace(/\s+/g, "");
+  if (!code) return code;
+  const canonical = LOT_SYMBOL_ALIAS[code] ?? code;
+  if (INDEX_OPTION_UNDERLYINGS.has(canonical)) return canonical;
+  const index = ETF_INDEX_UNDERLYING[canonical];
+  if (!index) return canonical;
+  const spot = hint?.spot ?? 0;
+  const strike = hint?.strikes?.find((value) => value > 0) ?? 0;
+  const reference = spot > 0 ? spot : strike;
+  return reference > 1000 ? index : canonical;
+}
+
+/** NSE equity underlyings that have F&O contracts. Index products are left out. */
+export function nseFoStockSymbols(): string[] {
+  return Object.keys(NSE_FO_LOT_SIZE)
+    .filter(
+      (symbol) =>
+        !INDEX_OPTION_UNDERLYINGS.has(symbol) && !symbol.startsWith("NIFTY")
+    )
+    .sort();
+}
 
 /** Shares represented by one option lot for this underlying, when known. */
 export function sharesPerOptionLot(
@@ -251,4 +300,15 @@ export function sharesPerOptionLot(
     return STANDARD_EQUITY_OPTION_LOT;
   }
   return undefined;
+}
+
+/**
+ * Number of lots on a fill. NSE tickets print "Qty 65" for NIFTY — that is
+ * shares in one lot, not 65 lots. When the saved lot count equals the F&O
+ * lot size, treat it as one lot.
+ */
+export function optionsLotCount(quantity: number, lotSize: number): number {
+  if (!(quantity > 0)) return 0;
+  if (lotSize > 1 && quantity === lotSize) return 1;
+  return quantity;
 }

@@ -1,4 +1,7 @@
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  getScreenerSnapshot,
+  upsertScreenerSnapshot,
+} from "@/lib/db/screener-snapshots";
 
 export type ScreenerSnapshotRecord<T> = {
   sessionDate: string;
@@ -9,7 +12,7 @@ export type ScreenerSnapshotRecord<T> = {
 let snapshotStoreState: "unknown" | "up" | "down" = "unknown";
 
 function markStoreError(message: string | undefined): boolean {
-  if (message && /screener_snapshots|schema cache/i.test(message)) {
+  if (message && /screener_snapshots|schema cache|relation/i.test(message)) {
     snapshotStoreState = "down";
     return true;
   }
@@ -26,19 +29,8 @@ export async function readScreenerSnapshot<T>(
   if (snapshotStoreState === "down") return null;
 
   try {
-    const supabase = createSupabaseAdminClient();
-    const { data, error } = await supabase
-      .from("screener_snapshots")
-      .select("session_date, payload, updated_at")
-      .eq("snapshot_key", snapshotKey)
-      .maybeSingle();
-
-    if (error || !data) {
-      if (error && !markStoreError(error.message)) {
-        console.error("[screener/snapshot] read", snapshotKey, error.message);
-      }
-      return null;
-    }
+    const data = await getScreenerSnapshot(snapshotKey);
+    if (!data) return null;
 
     snapshotStoreState = "up";
     return {
@@ -46,7 +38,11 @@ export async function readScreenerSnapshot<T>(
       payload: data.payload as T,
       updatedAt: String(data.updated_at),
     };
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : undefined;
+    if (message && !markStoreError(message)) {
+      console.error("[screener/snapshot] read", snapshotKey, message);
+    }
     return null;
   }
 }
@@ -59,25 +55,18 @@ export async function writeScreenerSnapshot<T>(
   if (snapshotStoreState === "down") return false;
 
   try {
-    const supabase = createSupabaseAdminClient();
-    const { error } = await supabase.from("screener_snapshots").upsert(
-      {
-        snapshot_key: snapshotKey,
-        session_date: sessionDate,
-        payload,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "snapshot_key" }
-    );
-    if (error) {
-      if (!markStoreError(error.message)) {
-        console.error("[screener/snapshot] write", snapshotKey, error.message);
-      }
-      return false;
-    }
+    await upsertScreenerSnapshot({
+      snapshot_key: snapshotKey,
+      session_date: sessionDate,
+      payload,
+    });
     snapshotStoreState = "up";
     return true;
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : undefined;
+    if (message && !markStoreError(message)) {
+      console.error("[screener/snapshot] write", snapshotKey, message);
+    }
     return false;
   }
 }

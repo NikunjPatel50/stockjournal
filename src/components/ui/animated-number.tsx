@@ -61,14 +61,17 @@ function useTweenedNumber(value: number, duration = ROLL_DURATION_MS) {
  */
 const DigitReel = memo(function DigitReel({ digit }: { digit: number }) {
   return (
-    <span className="relative inline-block h-[1em] overflow-hidden align-bottom">
-      <span className="invisible block h-[1em] leading-none">0</span>
+    <span className="relative inline-block h-[1em] overflow-hidden align-baseline leading-[1em] tabular-nums [font-variant-numeric:lining-nums_tabular-nums]">
+      <span className="invisible block h-[1em] leading-[1em]">0</span>
       <span
-        className={cn("absolute inset-x-0 top-0 flex flex-col", ROLL_CLASS)}
+        className={cn("absolute inset-x-0 top-0", ROLL_CLASS)}
         style={{ transform: `translateY(-${digit}em)` }}
       >
         {DIGITS.map((d) => (
-          <span key={d} className="block h-[1em] leading-none">
+          <span
+            key={d}
+            className="flex h-[1em] items-center justify-center leading-[1em]"
+          >
             {d}
           </span>
         ))}
@@ -116,7 +119,10 @@ const TweenedNumber = memo(function TweenedNumber({
   const formatted = format(tweened);
 
   return (
-    <span className={cn(NUMERIC_CLASS, className)} title={title ?? format(value)}>
+    <span
+      className={cn(NUMERIC_CLASS, "whitespace-nowrap", className)}
+      title={title ?? format(value)}
+    >
       {formatted}
     </span>
   );

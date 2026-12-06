@@ -3,8 +3,10 @@
 import {
   createContext,
   useContext,
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -24,6 +26,8 @@ const STORAGE_KEY = "instrument-mode";
 type InstrumentModeContextValue = {
   mode: InstrumentMode;
   hrefFor: (href: string) => string;
+  /** The other book's URL for this tab. Stocks and options never share a path. */
+  pathFor: (mode: InstrumentMode) => string;
   selectMode: (mode: InstrumentMode) => void;
   /** Warm the page the switch would open, so the swap needs no server wait. */
   prefetchMode: (mode: InstrumentMode) => void;
@@ -43,6 +47,50 @@ function readStoredMode(): InstrumentMode {
 
 const subscribeToNothing = () => () => {};
 
+/** Load the client bundle for a trading page before the click, so the swap paints from cache. */
+function warmClientPage(href: string) {
+  switch (href) {
+    case "/dashboard":
+      void import("@/app/(app)/dashboard/page");
+      return;
+    case "/options/dashboard":
+      void import("@/components/options/dashboard/options-dashboard-workspace");
+      return;
+    case "/journal":
+      void import("@/app/(app)/journal/page");
+      return;
+    case "/options/journal":
+      void import("@/components/options/journal/options-journal-workspace");
+      return;
+    case "/options/screener":
+      void import("@/components/options/screener/options-screener-page");
+      return;
+    case "/analytics":
+      void import("@/app/(app)/analytics/page");
+      return;
+    case "/options/analytics":
+      void import("@/components/options/analytics/options-analytics-workspace");
+      return;
+    case "/options/backtesting":
+      void import("@/components/options/backtesting/backtesting-workspace");
+      return;
+    case "/calendar":
+      void import("@/app/(app)/calendar/page");
+      return;
+    case "/options/calendar":
+      void import("@/components/calendar/pnl-calendar-view");
+      return;
+    case "/pnl":
+      void import("@/app/(app)/pnl/pnl-tracker-client");
+      return;
+    case "/options/pnl":
+      void import("@/app/(app)/pnl/pnl-tracker-client");
+      return;
+    default:
+      return;
+  }
+}
+
 export function InstrumentModeProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
   const router = useRouter();
@@ -53,18 +101,18 @@ export function InstrumentModeProvider({ children }: { children: ReactNode }) {
     () => "stocks"
   );
   const [visited, setVisited] = useState<InstrumentMode | null>(null);
-  const [override, setOverride] = useState<InstrumentMode | null>(null);
   const [lastPath, setLastPath] = useState({
     stocks: "/dashboard",
     options: "/options/dashboard",
   });
   const [seenPath, setSeenPath] = useState<string | null>(null);
+  const pendingHref = useRef<string | null>(null);
 
   if (seenPath !== pathname) {
+    pendingHref.current = null;
     setSeenPath(pathname);
     if (detected) {
       setVisited(detected);
-      setOverride((current) => (current === detected ? null : current));
       const route = tabForPathname(pathname);
       if (route) {
         const href = detected === "options" ? route.options : route.stocks;
@@ -85,31 +133,43 @@ export function InstrumentModeProvider({ children }: { children: ReactNode }) {
   }, [detected]);
 
   const isAdmin = useIsAdmin();
-  const mode = isAdmin ? (override ?? detected ?? visited ?? storedMode) : "stocks";
+  const mode = isAdmin ? (detected ?? visited ?? storedMode) : "stocks";
   const other: InstrumentMode = mode === "options" ? "stocks" : "options";
-  const otherHref = switchInstrumentPath(pathname, other, lastPath[other]);
+  const pathFor = useCallback(
+    (next: InstrumentMode) =>
+      switchInstrumentPath(pathname, next, lastPath[next]),
+    [pathname, lastPath]
+  );
+  const otherHref = pathFor(other);
 
   useEffect(() => {
     if (!isAdmin) return;
     router.prefetch(otherHref);
+    warmClientPage(otherHref);
   }, [isAdmin, otherHref, router]);
 
   const value = useMemo<InstrumentModeContextValue>(
     () => ({
       mode,
       hrefFor: (href) => instrumentHref(href, mode),
+      pathFor,
       selectMode: (next) => {
         if (next === mode) return;
-        const href = switchInstrumentPath(pathname, next, lastPath[next]);
-        setOverride(next);
-        router.push(href);
+        const href = pathFor(next);
+        if (!href || href === pathname || pendingHref.current === href) return;
+        pendingHref.current = href;
+        warmClientPage(href);
+        router.push(href, { scroll: false });
       },
       prefetchMode: (next) => {
         if (next === mode) return;
-        router.prefetch(switchInstrumentPath(pathname, next, lastPath[next]));
+        const href = pathFor(next);
+        if (!href || href === pathname) return;
+        router.prefetch(href);
+        warmClientPage(href);
       },
     }),
-    [mode, pathname, lastPath, router]
+    [mode, pathname, pathFor, router]
   );
 
   return (

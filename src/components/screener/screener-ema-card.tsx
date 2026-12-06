@@ -295,7 +295,6 @@ export function ScreenerEmaCard() {
   return (
     <DataPanel
       title="EMA support"
-      subtitle="NSE and BSE stocks across large, mid, small, and micro caps, priced above ₹150, with positive trailing twelve-month earnings. A name listed on both exchanges is kept once, on NSE. Price is above the 200 EMA and no more than 3% away, on daily and/or weekly. Plan is the entry, stop, and target from the candles, RSI, and moving averages. Strength is how many of those checks line up."
       meta={
         data
           ? `${rows.length} names · scanned ${data.scanned} · ${formatScreenerStamp(null, data.asOf)}`
@@ -327,14 +326,14 @@ export function ScreenerEmaCard() {
               }
             }}
           >
-            <TabsList className="h-9">
-              <TabsTrigger value="both" className="px-3 text-xs">
+            <TabsList variant="pill">
+              <TabsTrigger value="both" className="after:hidden">
                 Daily + weekly
               </TabsTrigger>
-              <TabsTrigger value="daily" className="px-3 text-xs">
+              <TabsTrigger value="daily" className="after:hidden">
                 Daily
               </TabsTrigger>
-              <TabsTrigger value="weekly" className="px-3 text-xs">
+              <TabsTrigger value="weekly" className="after:hidden">
                 Weekly
               </TabsTrigger>
             </TabsList>

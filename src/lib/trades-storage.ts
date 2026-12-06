@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import type { JournalTrade } from "@/lib/journal-types";
+import { PRACTICE_OPTIONS_TRADE_IDS } from "@/lib/practice-options-trades";
 import { normalizeJournalTrade } from "@/lib/journal-types";
 import {
   getActiveStorageUserId,
@@ -14,10 +15,15 @@ import {
   tradesStorageKey,
 } from "@/lib/user-storage";
 import {
+  currentJournalEditVersion,
+  getLocalTradesSyncTime,
+  noteJournalEdit,
+  mergeTradesByRecency,
   pushTradesToCloud,
   setLocalTradesSyncTime,
   syncJournalTradesWithCloud,
 } from "@/lib/trades-cloud-sync";
+import { subscribeUserSettingsLive } from "@/lib/user-settings-live";
 
 export const TRADES_UPDATED_EVENT = "tradetracker-trades-updated";
 export const USER_STORAGE_BOUND_EVENT = "tradetracker-user-storage-bound";
@@ -48,8 +54,20 @@ function scheduleCloudPush(userId: string, trades: JournalTrade[]) {
   cloudPushTimers.set(userId, timer);
 }
 
+export function hasPendingJournalCloudPush(userId: string) {
+  return cloudPushPending.has(userId) || cloudPushTimers.has(userId);
+}
+
+function tradesFingerprint(trades: JournalTrade[]) {
+  return trades
+    .map((trade) => `${trade.id}:${trade.status}:${trade.pnl}:${trade.exitDate}:${trade.entryDate}:${trade.ticker}`)
+    .sort()
+    .join("|");
+}
+
 function isLegacyDemoTrade(trade: JournalTrade): boolean {
   if (trade.id.startsWith("mock-journal-")) return true;
+  if (PRACTICE_OPTIONS_TRADE_IDS.has(trade.id)) return true;
   return (
     trade.notes?.includes("Demo trade") === true &&
     trade.notes.includes("pagination")
@@ -122,15 +140,19 @@ export function loadJournalTrades(userId?: string | null): JournalTrade[] {
   }
 }
 
-export function saveJournalTrades(trades: JournalTrade[]) {
+export function saveJournalTrades(
+  trades: JournalTrade[],
+  options?: { fromSync?: boolean }
+) {
   if (typeof window === "undefined") return;
   const key = resolveTradesKey();
   const userId = getActiveStorageUserId();
   if (!key || !userId) return;
   const unique = ensureUniqueTradeIds(trades);
+  if (!options?.fromSync) noteJournalEdit();
   localStorage.setItem(key, JSON.stringify(unique));
   setLocalTradesSyncTime(userId, Date.now());
-  scheduleCloudPush(userId, unique);
+  if (!options?.fromSync) scheduleCloudPush(userId, unique);
   queueMicrotask(() => {
     window.dispatchEvent(new Event(TRADES_UPDATED_EVENT));
   });
@@ -167,43 +189,69 @@ export function useJournalTradesState() {
     setHydrated(true);
 
     let cancelled = false;
-    void syncJournalTradesWithCloud(userId, local).then((merged) => {
-      if (cancelled) return;
-      const unique = ensureUniqueTradeIds(merged);
-      if (JSON.stringify(unique) !== JSON.stringify(local)) {
-        const key = tradesStorageKey(userId);
-        localStorage.setItem(key, JSON.stringify(unique));
-        setLocalTradesSyncTime(userId, Date.now());
+
+    const applyCloud = (snapshot: JournalTrade[]) => {
+      const version = currentJournalEditVersion();
+      return syncJournalTradesWithCloud(userId, snapshot).then((merged) => {
+        if (cancelled || currentJournalEditVersion() !== version) return;
+        const unique = ensureUniqueTradeIds(merged);
+        if (JSON.stringify(unique) === JSON.stringify(snapshot)) return;
+        saveJournalTrades(unique, { fromSync: true });
         setTradesState(unique);
-      }
-    });
+      });
+    };
+
+    void applyCloud(local);
 
     const retryTimer = window.setTimeout(() => {
       if (cancelled) return;
       const again = loadJournalTrades(userId);
-      if (again.length === 0) {
-        void syncJournalTradesWithCloud(userId, again).then((merged) => {
-          if (cancelled || merged.length === 0) return;
-          const unique = ensureUniqueTradeIds(merged);
-          const key = tradesStorageKey(userId);
-          localStorage.setItem(key, JSON.stringify(unique));
-          setLocalTradesSyncTime(userId, Date.now());
-          setTradesState(unique);
-        });
-      }
+      void applyCloud(again);
     }, 2500);
 
     function refresh() {
       setTradesState(loadJournalTrades(userId));
     }
 
+    function pullWhenVisible() {
+      if (document.visibilityState !== "visible") return;
+      void applyCloud(loadJournalTrades(userId));
+    }
+
     window.addEventListener(TRADES_UPDATED_EVENT, refresh);
     window.addEventListener("storage", refresh);
+    window.addEventListener("focus", pullWhenVisible);
+    document.addEventListener("visibilitychange", pullWhenVisible);
+
+    const stopLive = subscribeUserSettingsLive(userId, (row) => {
+      if (cancelled || hasPendingJournalCloudPush(userId)) return;
+      const remote = Array.isArray(row.journal_trades)
+        ? row.journal_trades.map((item) => normalizeJournalTrade(item as JournalTrade))
+        : [];
+      const uniqueRemote = ensureUniqueTradeIds(stripLegacyDemoTrades(remote));
+      const local = loadJournalTrades(userId);
+      if (tradesFingerprint(uniqueRemote) === tradesFingerprint(local)) return;
+
+      const remoteTime = row.journal_trades_updated_at
+        ? Date.parse(row.journal_trades_updated_at)
+        : Date.now();
+      const localTime = getLocalTradesSyncTime(userId);
+      const merged = ensureUniqueTradeIds(
+        mergeTradesByRecency(local, localTime, uniqueRemote, Number.isFinite(remoteTime) ? remoteTime : Date.now())
+      );
+      if (tradesFingerprint(merged) === tradesFingerprint(local)) return;
+      saveJournalTrades(merged, { fromSync: true });
+      setTradesState(merged);
+    });
+
     return () => {
       cancelled = true;
       window.clearTimeout(retryTimer);
+      stopLive();
       window.removeEventListener(TRADES_UPDATED_EVENT, refresh);
       window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus", pullWhenVisible);
+      document.removeEventListener("visibilitychange", pullWhenVisible);
     };
   }, [userId]);
 

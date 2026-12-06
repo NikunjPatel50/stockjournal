@@ -9,9 +9,12 @@ import {
   useState,
 } from "react";
 import { format, parseISO } from "date-fns";
-import { CalendarIcon, Layers, Loader2, Sparkles, Upload, X } from "lucide-react";
+import { CalendarIcon, Layers, Loader2, Plus, Sparkles, Upload, X } from "lucide-react";
 import { toast } from "sonner";
+import { useMarketQuotes } from "@/hooks/use-market-quotes";
+import { closeOptionsPositionAtMarket } from "@/lib/options-spread-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { SlideToClose } from "@/components/ui/slide-to-close";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Dialog,
@@ -21,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { NumericInput } from "@/components/ui/numeric-input";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Popover,
@@ -46,6 +50,7 @@ import {
   type TickerSearchInputHandle,
 } from "@/components/journal/ticker-search-input";
 import { useJournalMarket } from "@/components/journal/journal-market-provider";
+import { useSettings } from "@/components/settings/settings-provider";
 import {
   EQUITY_LISTING_MARKETS,
   LISTING_MARKET_IDS,
@@ -70,11 +75,20 @@ import {
   spotFromBreakeven,
   type ExitPlanSettings,
 } from "@/lib/options-exit-plan";
+import { optionsExitPlanFromDesk } from "@/lib/settings";
+import {
+  optionsLogStrategyLabel,
+  type OptionsLogStrategy,
+} from "@/lib/options-log-strategies";
 import {
   prewarmEquitySymbolSearch,
   resolveEquitySymbolForMarket,
 } from "@/lib/equity-symbol-search-client";
-import { sharesPerOptionLot } from "@/lib/nse-fo-lot-size";
+import {
+  optionUnderlyingSymbol,
+  optionsLotCount,
+  sharesPerOptionLot,
+} from "@/lib/nse-fo-lot-size";
 import {
   hasPayoffMetrics,
   type OptionsPayoffMetrics,
@@ -96,6 +110,7 @@ import {
   formatTickerDisplayLabel,
   normalizeEquityTicker,
 } from "@/lib/ticker-normalize";
+import { PillSegment } from "@/components/ui/pill-segment";
 import { cn, NUMERIC_CLASS } from "@/lib/utils";
 
 const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
@@ -284,6 +299,13 @@ export function LogOptionsPositionModal({
   onSave: (trade: JournalTrade) => void;
 }) {
   const { defaultListingMarket, activeCurrency } = useJournalMarket();
+  const { settings, updateSettings } = useSettings();
+  const optionsDesk = settings.options;
+  const { getQuote } = useMarketQuotes();
+  const deskExitDefaults = useMemo(
+    () => optionsExitPlanFromDesk(optionsDesk),
+    [optionsDesk]
+  );
   const tickerRef = useRef<TickerSearchInputHandle>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const screenshotInputId = useId();
@@ -294,6 +316,11 @@ export function LogOptionsPositionModal({
   );
   const [status, setStatus] = useState<JournalTradeStatus>("Active");
   const [templateId, setTemplateId] =
+    useState<OptionsTemplateId>("bull_put_spread");
+  const [strategyId, setStrategyId] = useState("bull_put_spread");
+  const [addStrategyOpen, setAddStrategyOpen] = useState(false);
+  const [customStrategyName, setCustomStrategyName] = useState("");
+  const [customStrategyBase, setCustomStrategyBase] =
     useState<OptionsTemplateId>("bull_put_spread");
   const [legs, setLegs] = useState<OptionsLegDraft[]>(() =>
     legsFromTemplate("bull_put_spread")
@@ -325,6 +352,9 @@ export function LogOptionsPositionModal({
   const [formError, setFormError] = useState<string | null>(null);
 
   const template = OPTIONS_LOG_TEMPLATES.find((t) => t.id === templateId);
+  const logStrategies = optionsDesk.logStrategies;
+  const logStrategiesRef = useRef(logStrategies);
+  logStrategiesRef.current = logStrategies;
 
   useEffect(() => {
     if (!open) return;
@@ -350,6 +380,18 @@ export function LogOptionsPositionModal({
       setNotes(initialTrade.notes);
       setScreenshotSrc(initialTrade.screenshots[0] ?? "");
       if (draft) {
+        const rows = logStrategiesRef.current;
+        const match =
+          rows.find(
+            (strategy) =>
+              optionsLogStrategyLabel(strategy) === initialTrade.strategy
+          ) ??
+          rows.find(
+            (strategy) =>
+              strategy.id === draft.templateId ||
+              strategy.baseTemplateId === draft.templateId
+          );
+        setStrategyId(match?.id ?? draft.templateId);
         setTemplateId(draft.templateId);
         setLegs(draft.legs);
         setContracts(draft.legs[0]?.quantity ?? 1);
@@ -367,18 +409,24 @@ export function LogOptionsPositionModal({
                 debitStopPct: draft.exitPlan.debitStopPct,
                 profitTargetPct: draft.exitPlan.profitTargetPct,
               }
-            : DEFAULT_EXIT_PLAN_SETTINGS
+            : deskExitDefaults
         );
       }
       return;
     }
 
+    const rows = logStrategiesRef.current;
+    const initial =
+      rows.find((strategy) => strategy.baseTemplateId === "bull_put_spread") ??
+      rows[0];
+    const initialTemplate = initial?.baseTemplateId ?? "bull_put_spread";
     setUnderlying("");
     setListingMarket(defaultListingMarket);
     setStatus("Active");
-    setTemplateId("bull_put_spread");
-    setLegs(legsFromTemplate("bull_put_spread"));
-    setContracts(1);
+    setStrategyId(initial?.id ?? initialTemplate);
+    setTemplateId(initialTemplate);
+    setLegs(legsFromTemplate(initialTemplate));
+    setContracts(optionsDesk.defaultContracts);
     setMaxRisk(0);
     setIvRank("");
     setDeltaAtEntry("");
@@ -388,10 +436,16 @@ export function LogOptionsPositionModal({
     setNotes("");
     setPayoff(undefined);
     setSpot(undefined);
-    setExitSettings(DEFAULT_EXIT_PLAN_SETTINGS);
+    setExitSettings(deskExitDefaults);
     setScreenshotSrc("");
     setFillProgress({ active: false, percent: 0, label: "" });
-  }, [open, initialTrade, defaultListingMarket]);
+  }, [
+    open,
+    initialTrade,
+    defaultListingMarket,
+    optionsDesk.defaultContracts,
+    deskExitDefaults,
+  ]);
 
   const applyTemplate = useCallback(
     (next: OptionsTemplateId) => {
@@ -457,7 +511,24 @@ export function LogOptionsPositionModal({
     (parsed: ParsedOptionsScreenshot) => {
       const legCount = parsed.legs?.length ?? 0;
       const nextTemplate = normalizeTemplateId(parsed.templateId, legCount);
-      const nextContracts = parsed.contracts ?? contracts;
+      const symbol = (
+        parsed.underlying?.trim() ||
+        parsed.ticker?.trim() ||
+        underlying
+      ).toUpperCase();
+      const market = parsed.listingMarket ?? listingMarket;
+      const lot =
+        sharesPerOptionLot(
+          optionUnderlyingSymbol(symbol, {
+            spot: parsed.spotPrice,
+            strikes: (parsed.legs ?? []).map((leg) => leg.strike ?? 0),
+          }),
+          market
+        ) ?? 1;
+      const nextContracts = optionsLotCount(
+        parsed.contracts ?? contracts,
+        lot
+      );
 
       if (parsed.underlying?.trim()) {
         setUnderlying(parsed.underlying.trim().toUpperCase());
@@ -512,6 +583,7 @@ export function LogOptionsPositionModal({
         );
       }
 
+      setStrategyId(nextTemplate);
       setTemplateId(nextTemplate);
       setLegs(mergeParsedLegs(nextTemplate, parsed.legs, nextContracts));
     },
@@ -721,8 +793,71 @@ export function LogOptionsPositionModal({
     handleScreenshotFile(file);
   }
 
+  function closePositionAtMarket() {
+    const resolved = normalizeEquityTicker(underlying);
+    if (!resolved) {
+      setFormError("Underlying symbol is required.");
+      return;
+    }
+    if (legs.some((leg) => leg.quantity <= 0 || !leg.expiry || leg.entryPremium <= 0)) {
+      setFormError("Fill lots, expiry, and entry premium before closing.");
+      return;
+    }
+
+    const exitAt = formatDateTimeFieldValue(new Date());
+    const draft = buildJournalTradeFromOptionsForm({
+      id: initialTrade?.id,
+      underlying: resolved,
+      listingMarket,
+      status: "Active",
+      templateId,
+      strategyName,
+      legs,
+      maxRisk,
+      fees: initialTrade?.fees ?? 0,
+      entryDate,
+      exitDate: entryDate,
+      notes,
+      tags: tagsRaw
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+      screenshots: screenshotSrc ? [screenshotSrc] : [],
+      ivRank: ivRank ? Number(ivRank) : undefined,
+      deltaAtEntry: deltaAtEntry ? Number(deltaAtEntry) : undefined,
+      payoff,
+      spotAtEntry: spot,
+      exitPlan: exitPlan
+        ? {
+            ...exitSettings,
+            premiumStop: exitPlan.premiumStop,
+            profitTargetPrice: exitPlan.profitTargetPrice,
+            underlyingStopBelow: exitPlan.checkpoints[0]?.below,
+            underlyingStopAbove: exitPlan.checkpoints[0]?.above,
+            timeStopDate: exitPlan.timeStop.date,
+          }
+        : undefined,
+      sector: initialTrade?.sector,
+      marketCapBucket: initialTrade?.marketCapBucket,
+    });
+    const liveSpot = getQuote(draft)?.price ?? spot ?? null;
+    const closed = closeOptionsPositionAtMarket(draft, exitAt, liveSpot);
+    if (!closed?.optionsMeta) {
+      toast.error(`No live option price for ${resolved} yet`);
+      return;
+    }
+
+    setFormError(null);
+    setStatus("Closed");
+    setExitDate(exitAt);
+    setLegs(closed.optionsMeta.legs);
+    onSave(closed);
+    onOpenChange(false);
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+
     setFormError(null);
 
     const committed = await tickerRef.current?.commit();
@@ -765,6 +900,7 @@ export function LogOptionsPositionModal({
       listingMarket,
       status,
       templateId,
+      strategyName,
       legs,
       maxRisk,
       fees: initialTrade?.fees ?? 0,
@@ -796,7 +932,62 @@ export function LogOptionsPositionModal({
   }
 
   const exitDisabled = status === "Active";
-  const strategyName = template?.strategyName ?? "Options";
+  const selectedStrategy = logStrategies.find((item) => item.id === strategyId);
+  const strategyName = selectedStrategy
+    ? optionsLogStrategyLabel(selectedStrategy)
+    : (template?.strategyName ?? "Options");
+  const hiddenTemplates = OPTIONS_LOG_TEMPLATES.filter(
+    (item) => !logStrategies.some((strategy) => strategy.id === item.id)
+  );
+
+  function writeLogStrategies(next: OptionsLogStrategy[]) {
+    updateSettings((prev) => ({
+      ...prev,
+      options: { ...prev.options, logStrategies: next },
+    }));
+  }
+
+  function selectStrategy(strategy: OptionsLogStrategy) {
+    setStrategyId(strategy.id);
+    applyTemplate(strategy.baseTemplateId);
+  }
+
+  function removeLogStrategy(id: string) {
+    const next = logStrategies.filter((strategy) => strategy.id !== id);
+    writeLogStrategies(next);
+    if (strategyId !== id) return;
+    const fallback = next[0];
+    if (fallback) selectStrategy(fallback);
+  }
+
+  function addBuiltInStrategy(id: OptionsTemplateId) {
+    if (logStrategies.some((strategy) => strategy.id === id)) return;
+    writeLogStrategies([...logStrategies, { id, baseTemplateId: id }]);
+    setAddStrategyOpen(false);
+  }
+
+  function addCustomStrategy() {
+    const name = customStrategyName.trim();
+    if (!name) return;
+    if (
+      logStrategies.some(
+        (strategy) =>
+          optionsLogStrategyLabel(strategy).toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      toast.error("That strategy is already on this row");
+      return;
+    }
+    const added: OptionsLogStrategy = {
+      id: crypto.randomUUID(),
+      name,
+      baseTemplateId: customStrategyBase,
+    };
+    writeLogStrategies([...logStrategies, added]);
+    setCustomStrategyName("");
+    setAddStrategyOpen(false);
+    if (logStrategies.length === 0) selectStrategy(added);
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -814,40 +1005,19 @@ export function LogOptionsPositionModal({
                 </DialogTitle>
               </div>
             </div>
-            <div
-              className="inline-flex rounded-md border border-border bg-muted/30 p-0.5"
-              role="group"
+            <PillSegment
+              layoutId="options-blotter-status"
               aria-label="Position status"
-            >
-              {(
-                [
-                  ["Active", "Open"],
-                  ["Closed", "Closed"],
-                ] as const
-              ).map(([value, label]) => {
-                const active = status === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => {
-                      setStatus(value);
-                      if (value === "Active") setExitDate(entryDate);
-                    }}
-                    className={cn(
-                      "h-7 rounded-[5px] px-3 text-xs font-medium transition-colors",
-                      active
-                        ? value === "Active"
-                          ? "bg-emerald-600 text-white shadow-sm"
-                          : "bg-rose-600 text-white shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+              value={status}
+              onValueChange={(next) => {
+                setStatus(next);
+                if (next === "Active") setExitDate(entryDate);
+              }}
+              options={[
+                { value: "Active", label: "Open" },
+                { value: "Closed", label: "Closed", activeTone: "danger" },
+              ]}
+            />
           </div>
         </DialogHeader>
 
@@ -994,24 +1164,112 @@ export function LogOptionsPositionModal({
                 <div className="space-y-3">
                   <PanelHeading title="Instrument" meta={strategyName} />
                   <div className="flex gap-1 overflow-x-auto rounded-md border border-border bg-muted/30 p-1">
-                    {OPTIONS_LOG_TEMPLATES.map((item) => {
-                      const active = item.id === templateId;
+                    {logStrategies.map((item) => {
+                      const active = item.id === strategyId;
+                      const label = optionsLogStrategyLabel(item);
                       return (
-                        <button
+                        <div
                           key={item.id}
-                          type="button"
-                          onClick={() => applyTemplate(item.id)}
                           className={cn(
-                            "h-7 shrink-0 rounded-[5px] px-2.5 text-xs font-medium whitespace-nowrap transition-colors",
+                            "flex h-7 shrink-0 items-center rounded-[5px] text-xs font-medium whitespace-nowrap transition-colors",
                             active
                               ? "bg-background text-foreground shadow-sm"
                               : "text-muted-foreground hover:text-foreground"
                           )}
                         >
-                          {titleCaseWords(item.label)}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => selectStrategy(item)}
+                            className="h-full px-2.5"
+                          >
+                            {item.name ? label : titleCaseWords(label)}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${label}`}
+                            onClick={() => removeLogStrategy(item.id)}
+                            className="mr-1 flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
                       );
                     })}
+                    <Popover open={addStrategyOpen} onOpenChange={setAddStrategyOpen}>
+                      <PopoverTrigger
+                        type="button"
+                        aria-label="Add strategy"
+                        className="flex h-7 shrink-0 items-center gap-1 rounded-[5px] px-2.5 text-xs font-medium text-muted-foreground hover:bg-background hover:text-foreground"
+                      >
+                        <Plus className="size-3.5" />
+                        Add
+                      </PopoverTrigger>
+                      <PopoverContent align="start" className="w-80 gap-3 p-3">
+                        {hiddenTemplates.length > 0 ? (
+                          <div className="space-y-2">
+                            <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                              Add a structure
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {hiddenTemplates.map((item) => (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => addBuiltInStrategy(item.id)}
+                                  className="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted"
+                                >
+                                  {item.strategyName}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
+                        <div className="space-y-2">
+                          <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                            Custom strategy
+                          </p>
+                          <Input
+                            value={customStrategyName}
+                            onChange={(event) =>
+                              setCustomStrategyName(event.target.value)
+                            }
+                            placeholder="Strategy name"
+                            className="h-8"
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                addCustomStrategy();
+                              }
+                            }}
+                          />
+                          <Select
+                            value={customStrategyBase}
+                            onValueChange={(value) => {
+                              if (value) setCustomStrategyBase(value as OptionsTemplateId);
+                            }}
+                          >
+                            <SelectTrigger className="h-8 w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-60">
+                              {OPTIONS_LOG_TEMPLATES.map((item) => (
+                                <SelectItem key={item.id} value={item.id}>
+                                  {item.strategyName}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="w-full"
+                            onClick={addCustomStrategy}
+                          >
+                            Add strategy
+                          </Button>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
                     <div className="space-y-1.5">
@@ -1194,8 +1452,23 @@ export function LogOptionsPositionModal({
                   </tbody>
                 </table>
               </div>
-              {hasPayoffMetrics(payoff) ? (
-                <OptionsPayoffSummary payoff={payoff} />
+              {optionsDesk.showPayoffOnLog && hasPayoffMetrics(payoff) ? (
+                <OptionsPayoffSummary
+                  payoff={payoff}
+                  onFundsNeededChange={(next) =>
+                    setPayoff((prev) => {
+                      const merged = { ...prev };
+                      if (next == null) {
+                        delete merged.fundsNeeded;
+                        delete merged.marginNeeded;
+                      } else {
+                        merged.fundsNeeded = next;
+                        merged.marginNeeded = next;
+                      }
+                      return hasPayoffMetrics(merged) ? merged : undefined;
+                    })
+                  }
+                />
               ) : null}
               <OptionsExitPlan
                 plan={exitPlan}
@@ -1228,14 +1501,17 @@ export function LogOptionsPositionModal({
                     value={entryDate}
                     onChange={setEntryDate}
                   />
-                  <DateTimeField
-                    label="Closed"
-                    value={exitDate}
-                    onChange={setExitDate}
-                    disabled={exitDisabled}
-                  />
-                </div>
-                <div className="space-y-1.5">
+                  <div className="space-y-1.5">
+                    <DateTimeField
+                      label="Closed"
+                      value={exitDate}
+                      onChange={setExitDate}
+                      disabled={exitDisabled}
+                    />
+                    {status === "Active" ? (
+                      <SlideToClose onComplete={closePositionAtMarket} />
+                    ) : null}
+                  </div>
                   <Label className={fieldLabelClass}>Notes</Label>
                   <Textarea
                     rows={6}

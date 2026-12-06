@@ -366,6 +366,17 @@ export function lastClosedTradingSessionYmd(
   return null;
 }
 
+/** Clock to value a mark on. Live while the session is open. After the close, hold the current hour so weekend decay stays in the profit without the figure ticking on every refresh. */
+export function listingMarketMarkAsOf(
+  listingMarket: ListingMarketId,
+  now = new Date()
+): Date {
+  if (isListingMarketOpen(listingMarket, now)) return now;
+  const held = new Date(now);
+  held.setMinutes(0, 0, 0);
+  return held;
+}
+
 /** Most recent session date with trading activity (today when open, else prior session). */
 export function lastCompletedTradingSessionYmd(
   listingMarket: ListingMarketId,

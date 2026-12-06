@@ -5,8 +5,6 @@ import {
   formatShareReturn,
   parseShareTradeToken,
 } from "@/lib/share-trade";
-import { getSiteUrl } from "@/lib/site";
-
 export const runtime = "edge";
 
 export async function GET(
@@ -24,7 +22,6 @@ export async function GET(
   const win = trade.outcome === "Win" || trade.pnl > 0;
   const loss = trade.outcome === "Loss" || trade.pnl < 0;
   const accent = win ? "#34d399" : loss ? "#f43f5e" : "#94a3b8";
-  const logoUrl = `${getSiteUrl()}/swingtradinglog-logo-dark.png`;
 
   return new ImageResponse(
     (
@@ -67,15 +64,13 @@ export async function GET(
               fontWeight: 600,
             }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logoUrl} alt="" width={40} height={40} />
             SwingTradingLog
           </div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ fontSize: 28, color: "#d4d4d8" }}>
-            ${trade.entryPrice.toFixed(2)} → ${trade.exitPrice.toFixed(2)}
+            {`₹${trade.entryPrice.toFixed(2)} → ₹${trade.exitPrice.toFixed(2)}`}
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 16 }}>
             <div
@@ -90,7 +85,7 @@ export async function GET(
             <div style={{ fontSize: 32, color: accent }}>{formatSharePnl(trade.pnl)}</div>
           </div>
           <div style={{ fontSize: 24, color: "#a1a1aa" }}>
-            {formatShareHoldDuration(trade.holdTimeHours)} · {trade.direction}
+            {`${formatShareHoldDuration(trade.holdTimeHours)} · ${trade.direction}`}
           </div>
         </div>
 
@@ -102,7 +97,7 @@ export async function GET(
             paddingTop: 20,
           }}
         >
-          swingtradinglog.com — free swing trading journal
+          swingtradinglog.com · free swing trading journal
         </div>
       </div>
     ),

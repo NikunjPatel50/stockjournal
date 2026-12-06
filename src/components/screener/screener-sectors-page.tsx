@@ -74,7 +74,6 @@ export function ScreenerSectorsPage({
   const body = (
     <DataPanel
       title="Sectors"
-      subtitle="Official NSE sector & thematic index returns as of the last close — same universe as NSE All Sectors scanners. Open a row to research constituent stocks."
       meta={
         data
           ? `${rows.length} sectors · ${formatScreenerStamp(data.sessionDate, data.asOf)}`
@@ -162,7 +161,7 @@ export function ScreenerSectorsPage({
       <AppPageHeader
         eyebrow="Private"
         title="Screener"
-        description="Official NSE sector & thematic index returns as of the last close."
+        description="Indian sector map, EMA support, turtle breakouts, and momentum bases."
       />
       {body}
     </div>

@@ -14,7 +14,8 @@ type NseAllSectorId = (typeof NSE_ALL_SECTOR_IDS)[number];
 
 const NSE_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-const NSE_FETCH_TIMEOUT_MS = 15_000;
+const NSE_FETCH_TIMEOUT_MS = 6_000;
+const NSE_DIRECTORY_DEADLINE_MS = 8_000;
 
 const NSE_FETCH_HEADERS = {
   "User-Agent": NSE_USER_AGENT,
@@ -52,33 +53,45 @@ async function getNseCookie(force = false): Promise<string | null> {
     return nseCookieCache.cookie;
   }
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const res = await fetchWithTimeout(
-        "https://www.nseindia.com/market-data/live-equity-market",
-        {
-          headers: {
-            ...NSE_FETCH_HEADERS,
-            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          },
-          cache: "no-store",
+  try {
+    const res = await fetchWithTimeout(
+      "https://www.nseindia.com/market-data/live-equity-market",
+      {
+        headers: {
+          ...NSE_FETCH_HEADERS,
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         },
-        NSE_FETCH_TIMEOUT_MS
-      );
-      const cookie = extractResponseCookies(res);
-      if (!cookie) continue;
+        cache: "no-store",
+      },
+      NSE_FETCH_TIMEOUT_MS
+    );
+    const cookie = extractResponseCookies(res);
+    if (!cookie) return null;
 
-      nseCookieCache = {
-        cookie,
-        expiresAt: Date.now() + 30 * 60 * 1000,
-      };
-      return cookie;
-    } catch {
-      // Retry once with a fresh cookie handshake.
-    }
+    nseCookieCache = {
+      cookie,
+      expiresAt: Date.now() + 30 * 60 * 1000,
+    };
+    return cookie;
+  } catch {
+    return null;
   }
+}
 
-  return null;
+function withDeadline<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      }
+    );
+  });
 }
 
 function toNumber(value: unknown): number | null {
@@ -144,7 +157,7 @@ function parseNseIndexRow(row: Record<string, unknown>): NseIndexQuote | null {
 }
 
 async function fetchNseIndexDirectory(
-  cookie: string
+  cookie?: string | null
 ): Promise<Map<string, NseIndexQuote> | null> {
   try {
     const res = await fetchWithTimeout(
@@ -153,7 +166,7 @@ async function fetchNseIndexDirectory(
         cache: "no-store",
         headers: {
           ...NSE_FETCH_HEADERS,
-          Cookie: cookie,
+          ...(cookie ? { Cookie: cookie } : {}),
         },
       },
       NSE_FETCH_TIMEOUT_MS
@@ -182,18 +195,23 @@ export async function loadNseIndexDirectory(
     return nseIndicesCache.bySymbol;
   }
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const cookie = await getNseCookie(fresh || attempt > 0);
-    if (!cookie) continue;
+  const fallback = nseIndicesCache?.bySymbol ?? new Map();
+  const bySymbol = await withDeadline(
+    (async () => {
+      const direct = await fetchNseIndexDirectory();
+      if (direct) return direct;
+      const cookie = await getNseCookie(fresh);
+      if (!cookie) return fallback;
+      return (await fetchNseIndexDirectory(cookie)) ?? fallback;
+    })(),
+    NSE_DIRECTORY_DEADLINE_MS,
+    fallback
+  );
 
-    const bySymbol = await fetchNseIndexDirectory(cookie);
-    if (!bySymbol) continue;
-
+  if (bySymbol.size > 0) {
     nseIndicesCache = { bySymbol, at: Date.now() };
-    return bySymbol;
   }
-
-  return nseIndicesCache?.bySymbol ?? new Map();
+  return bySymbol;
 }
 
 export function nseQuoteForSectorId(

@@ -6,6 +6,7 @@ import {
   BookOpen,
   CalendarDays,
   LayoutDashboard,
+  LineChart,
   MessageSquare,
   MoreHorizontal,
   ScanSearch,
@@ -22,7 +23,6 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useOptimisticPathname } from "@/hooks/use-optimistic-pathname";
-import { STOCKS_ONLY_HREFS } from "@/lib/instrument-mode";
 import { cn } from "@/lib/utils";
 
 const primaryTabs = [
@@ -48,13 +48,14 @@ function isActiveRoute(pathname: string, href: string) {
 
 export function MobileBottomNav() {
   const { activePathname: pathname, onNavigate } = useOptimisticPathname();
-  const { hrefFor, mode } = useInstrumentMode();
+  const { hrefFor } = useInstrumentMode();
   const isAdmin = useIsAdmin();
-  const visibleMoreLinks = moreLinks.filter(
-    (link) =>
-      (!("adminOnly" in link && link.adminOnly) || isAdmin) &&
-      !(mode === "options" && STOCKS_ONLY_HREFS.has(link.href))
-  );
+  const visibleMoreLinks = [
+    ...moreLinks.filter(
+      (link) => !("adminOnly" in link && link.adminOnly) || isAdmin
+    ),
+    { href: "/pnl", label: "P/L Tracker", icon: LineChart },
+  ];
   const moreActive = visibleMoreLinks.some((link) =>
     isActiveRoute(pathname ?? "", hrefFor(link.href))
   );

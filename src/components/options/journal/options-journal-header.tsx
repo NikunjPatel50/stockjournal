@@ -108,6 +108,11 @@ export function OptionsJournalHeader({
     </Popover>
   ) : null;
 
+  const strategyLabel =
+    OPTIONS_STRATEGY_FILTERS.find(
+      (option) => option.value === filters.strategyCategory
+    )?.label ?? "All Strategies";
+
   const hasActiveFilters =
     filters.search ||
     filters.timeframe !== "all" ||
@@ -115,27 +120,17 @@ export function OptionsJournalHeader({
     filters.strategyCategory !== "all";
 
   return (
-    <div className="space-y-4">
-      <AppPageHeader
-        title="Options Journal"
-        description="Strategy-first book for spreads, condors, and multi-leg structures—grouped by setup, not disconnected fills."
-      />
+    <div className="space-y-3">
+      <AppPageHeader title="Options Journal" />
 
-      <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-3 lg:flex-row lg:items-center">
-          <div
-            className={cn(
-              "relative min-w-0 flex-1 lg:max-w-md",
-              TOOLBAR_FIELD_CLASS,
-              "h-9 sm:h-10"
-            )}
-          >
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground/70" />
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className={cn("relative w-full min-w-0 sm:w-56 sm:shrink-0", TOOLBAR_FIELD_CLASS)}>
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/70" />
             <Input
               value={filters.search}
               onChange={(e) => patch({ search: e.target.value })}
               placeholder="Underlying, strategy, tags…"
-              className="h-9 w-full border-0 bg-transparent pl-10 text-sm shadow-none focus-visible:ring-0 sm:h-10"
+              className="h-9 w-full border-0 bg-transparent pl-9 text-sm shadow-none focus-visible:ring-0"
             />
           </div>
 
@@ -146,31 +141,29 @@ export function OptionsJournalHeader({
                 patch({ statusTab: value as OptionsStatusTab });
               }
             }}
-            className="min-w-0"
+            className="max-w-full min-w-0"
           >
-            <TabsList className="inline-flex h-9 w-full flex-wrap justify-start gap-0.5 rounded-lg border border-border/70 bg-background/70 p-0.5 shadow-none sm:w-auto">
+            <TabsList variant="pill" className="h-auto max-w-full flex-wrap">
               {OPTIONS_STATUS_TABS.map((tab) => (
                 <TabsTrigger
                   key={tab.value}
                   value={tab.value}
-                  className="h-7 flex-none rounded-md px-2.5 text-xs font-medium data-active:bg-primary/15 data-active:text-primary"
+                  className="after:hidden"
                 >
                   {tab.label}
                 </TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
-        </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Select
             value={filters.strategyCategory}
             onValueChange={(value) => {
               if (value) patch({ strategyCategory: value as OptionsStrategyCategory });
             }}
           >
-            <SelectTrigger className="h-9 w-[11.5rem] rounded-lg border-border bg-card text-xs shadow-none">
-              <SelectValue placeholder="Strategy type" />
+            <SelectTrigger className="h-9 w-full rounded-lg border-border bg-card text-xs shadow-none sm:w-40">
+              <SelectValue placeholder="Strategy type">{strategyLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent align="end">
               {OPTIONS_STRATEGY_FILTERS.map((option) => (
@@ -181,58 +174,60 @@ export function OptionsJournalHeader({
             </SelectContent>
           </Select>
 
-          {hasActiveFilters ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-9 gap-1.5 px-2.5 text-muted-foreground"
-              onClick={() => onFiltersChange(emptyOptionsJournalFilters())}
-            >
-              <RotateCcw className="size-3.5" />
-              Reset
-            </Button>
-          ) : null}
+          <TimeframeSegmentedControl
+            value={filters.timeframe}
+            onChange={(timeframe: AnalyticsTimeframe) => patch({ timeframe })}
+            trailing={datePicker}
+            compact
+            className="max-w-full"
+          />
 
-          {onExportCsv ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-9 gap-1.5 px-2.5 text-muted-foreground"
-              onClick={onExportCsv}
-            >
-              <Download className="size-3.5" />
-              Export
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-9 gap-1.5 px-2.5 text-muted-foreground"
-              disabled
-              title="Broker CSV import coming soon"
-            >
-              <Upload className="size-3.5" />
-              Import
-            </Button>
-          )}
+          <div className="flex w-full flex-wrap items-center gap-1.5 sm:ml-auto sm:w-auto">
+            {hasActiveFilters ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 gap-1.5 px-2.5 text-muted-foreground"
+                onClick={() => onFiltersChange(emptyOptionsJournalFilters())}
+              >
+                <RotateCcw className="size-3.5" />
+                Reset
+              </Button>
+            ) : null}
 
-          <Button
-            size="sm"
-            className="h-9 gap-1.5 shadow-none"
-            onClick={onLogTrade}
-          >
-            <Plus className="size-3.5" />
-            Log position
-          </Button>
-        </div>
+            {onExportCsv ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 gap-1.5 px-2.5 text-muted-foreground"
+                onClick={onExportCsv}
+              >
+                <Download className="size-3.5" />
+                Export
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 gap-1.5 px-2.5 text-muted-foreground"
+                disabled
+                title="Broker CSV import coming soon"
+              >
+                <Upload className="size-3.5" />
+                Import
+              </Button>
+            )}
+
+            <Button
+              size="sm"
+              className="h-9 gap-1.5 shadow-none"
+              onClick={onLogTrade}
+            >
+              <Plus className="size-3.5" />
+              Log position
+            </Button>
+          </div>
       </div>
-
-      <TimeframeSegmentedControl
-        value={filters.timeframe}
-        onChange={(timeframe: AnalyticsTimeframe) => patch({ timeframe })}
-        trailing={datePicker}
-        compact
-      />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   BookOpen,
   CalendarDays,
   LayoutDashboard,
+  LineChart,
   MessageSquare,
   ScanSearch,
   Settings,
@@ -16,7 +17,6 @@ import { BrandLogo } from "@/components/brand-logo";
 import { useInstrumentMode } from "@/components/instrument-mode-provider";
 import { MarketIndicesPanel } from "@/components/sidebar/market-indices-panel";
 import { useOptimisticPathname } from "@/hooks/use-optimistic-pathname";
-import { STOCKS_ONLY_HREFS } from "@/lib/instrument-mode";
 import { cn } from "@/lib/utils";
 
 const tradingNav = [
@@ -79,16 +79,17 @@ function NavContent({ pathnameOverride }: { pathnameOverride?: string }) {
     placeIndicator(active);
     const frame = requestAnimationFrame(() => setAnimateIndicator(true));
     return () => cancelAnimationFrame(frame);
-  }, [pathname, placeIndicator, isAdmin]);
+  }, [pathname, placeIndicator, isAdmin, mode]);
 
   const navGroups = [
     {
       label: "Trading",
-      items: tradingNav.filter(
-        (item) =>
-          (!("adminOnly" in item && item.adminOnly) || isAdmin) &&
-          !(mode === "options" && STOCKS_ONLY_HREFS.has(item.href))
-      ),
+      items: [
+        ...tradingNav.filter(
+          (item) => !("adminOnly" in item && item.adminOnly) || isAdmin
+        ),
+        { href: "/pnl", label: "P/L Tracker", icon: LineChart },
+      ],
     },
     { label: "Account", items: accountNav },
   ];
@@ -119,13 +120,13 @@ function NavContent({ pathnameOverride }: { pathnameOverride?: string }) {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
-        <div className={cn(SIDEBAR_INSET_SHELL, "shrink-0 p-2")}>
+        <div className={cn(SIDEBAR_INSET_SHELL, "shrink-0 bg-muted/45 p-2 dark:bg-muted/20")}>
           <div ref={listRef} className="relative flex flex-col gap-4">
             {indicator ? (
               <span
                 aria-hidden
                 className={cn(
-                  "pointer-events-none absolute inset-x-0 rounded-lg bg-background shadow-sm ring-1 ring-border/80 will-change-transform dark:bg-background/90",
+                  "pointer-events-none absolute inset-x-0 rounded-xl border border-border/80 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_18px_-8px_rgba(15,23,42,0.18)] will-change-transform dark:shadow-[0_1px_2px_rgba(0,0,0,0.35),0_10px_22px_-10px_rgba(0,0,0,0.55)]",
                   animateIndicator &&
                     "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                 )}
@@ -163,7 +164,7 @@ function NavContent({ pathnameOverride }: { pathnameOverride?: string }) {
                           className={cn(
                             "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent transition-colors duration-300 ease-out",
                             active
-                              ? "border-border/60 bg-primary/10 text-primary"
+                              ? "text-primary"
                               : "bg-muted/30 text-muted-foreground group-hover:bg-muted/45 group-hover:text-foreground"
                           )}
                         >

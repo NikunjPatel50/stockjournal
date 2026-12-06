@@ -146,7 +146,7 @@ function mapBars(result: {
   return bars.sort((a, b) => a.ts - b.ts);
 }
 
-const YAHOO_FETCH_SLOTS = 48;
+const YAHOO_FETCH_SLOTS = 64;
 let yahooFetchActive = 0;
 const yahooFetchWaiters: Array<() => void> = [];
 
@@ -201,12 +201,17 @@ function chartHostForSymbol(symbol: string) {
   return YAHOO_CHART_HOSTS[hash] ?? YAHOO_CHART_HOSTS[0];
 }
 
-function chartUrl(symbol: string, host: string) {
+function chartUrl(
+  symbol: string,
+  host: string,
+  interval = "1d",
+  range = "5y"
+) {
   const url = new URL(
     `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}`
   );
-  url.searchParams.set("interval", "1d");
-  url.searchParams.set("range", "5y");
+  url.searchParams.set("interval", interval);
+  url.searchParams.set("range", range);
   url.searchParams.set("includePrePost", "false");
   url.searchParams.set("includeAdjustedClose", "false");
   url.searchParams.set("events", "div,split");
@@ -215,11 +220,13 @@ function chartUrl(symbol: string, host: string) {
 
 async function readChartPayload(
   symbol: string,
-  host: string
+  host: string,
+  interval = "1d",
+  range = "5y"
 ): Promise<{ status: number; payload: YahooChartPayload | null }> {
   try {
     const res = await fetchWithTimeout(
-      chartUrl(symbol, host),
+      chartUrl(symbol, host, interval, range),
       {
         cache: "no-store",
         headers: {
@@ -324,6 +331,80 @@ export async function fetchYahooReturnSnapshot(
                 : {}),
             })),
     };
+  } catch {
+    return empty;
+  }
+}
+
+export type YahooOhlcBar = {
+  ts: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number | null;
+};
+
+export type YahooHourlySnapshot = {
+  lastPrice: number | null;
+  bars: YahooOhlcBar[];
+};
+
+function snapshotFromChart(
+  payload: YahooChartPayload | null
+): YahooHourlySnapshot {
+  const empty: YahooHourlySnapshot = { lastPrice: null, bars: [] };
+  const result = payload?.chart?.result?.[0];
+  if (!result) return empty;
+  const bars = mapBars(result).flatMap((bar) => {
+    if (bar.open == null || bar.low == null) return [];
+    if (!(bar.open > 0) || !(bar.low > 0) || !(bar.high > 0) || !(bar.close > 0)) {
+      return [];
+    }
+    return [
+      {
+        ts: bar.ts,
+        open: bar.open,
+        high: bar.high,
+        low: bar.low,
+        close: bar.close,
+        volume: bar.volume,
+      } satisfies YahooOhlcBar,
+    ];
+  });
+  const lastClose = bars[bars.length - 1]?.close ?? null;
+  const lastPrice =
+    typeof result.meta?.regularMarketPrice === "number" &&
+    result.meta.regularMarketPrice > 0
+      ? result.meta.regularMarketPrice
+      : lastClose;
+  return { lastPrice, bars };
+}
+
+/**
+ * 15-minute NSE bars for ~1 month — enough for ATR 20 + a 48-bar 1H sparkline
+ * after session-hour rollup, without the 60-day chart payload.
+ */
+export async function fetchYahooHourlyBars(
+  symbol: string
+): Promise<YahooHourlySnapshot> {
+  const empty: YahooHourlySnapshot = { lastPrice: null, bars: [] };
+  if (!symbol) return empty;
+  try {
+    const primary = chartHostForSymbol(symbol);
+    const fallback =
+      primary === YAHOO_CHART_HOSTS[0]
+        ? YAHOO_CHART_HOSTS[1]
+        : YAHOO_CHART_HOSTS[0];
+    let loaded = await withYahooFetchSlot(() =>
+      readChartPayload(symbol, primary, "15m", "1mo")
+    );
+    if (loaded.payload == null) {
+      loaded = await withYahooFetchSlot(() =>
+        readChartPayload(symbol, fallback, "15m", "1mo")
+      );
+    }
+    return snapshotFromChart(loaded.payload);
   } catch {
     return empty;
   }

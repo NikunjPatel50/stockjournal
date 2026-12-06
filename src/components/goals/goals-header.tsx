@@ -40,9 +40,9 @@ export function GoalsHeader({
               if (typeof value === "string") onPeriodChange(value as GoalPeriod);
             }}
           >
-            <TabsList className="h-auto w-max max-w-none flex-nowrap sm:flex-wrap">
+            <TabsList variant="pill" className="w-max max-w-none flex-nowrap">
               {PERIODS.map((p) => (
-                <TabsTrigger key={p.value} value={p.value} className="px-3">
+                <TabsTrigger key={p.value} value={p.value} className="after:hidden">
                   {p.label}
                 </TabsTrigger>
               ))}

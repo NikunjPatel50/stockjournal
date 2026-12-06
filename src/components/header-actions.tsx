@@ -1,4 +1,6 @@
 import { AdminPanelButton } from "@/components/admin/admin-panel-button";
+import { ChangelogButton } from "@/components/changelog/changelog-button";
+import { InboxButton } from "@/components/notifications/inbox-button";
 import { InstrumentModeSwitch } from "@/components/instrument-mode-switch";
 import { JournalMarketSelector } from "@/components/journal/journal-market-selector";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -40,7 +42,7 @@ export function HeaderActions({
     <div
       className={cn(
         "flex min-w-0 items-center justify-end",
-        compact ? "flex-nowrap gap-1" : "flex-wrap gap-2",
+        compact ? "flex-wrap gap-1.5" : "flex-wrap gap-2",
         className
       )}
     >
@@ -48,6 +50,10 @@ export function HeaderActions({
       <JournalMarketSelector
         compact={compact}
         className={cn(controlHeight, compact && controlSquare)}
+      />
+      <InboxButton className={cn(controlSquare, themeToggleClassName)} />
+      <ChangelogButton
+        className={cn(controlSquare, themeToggleClassName)}
       />
       <AdminPanelButton
         className={cn(

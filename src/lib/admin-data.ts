@@ -2,10 +2,13 @@ import type { FeedbackCategory } from "@/lib/feedback";
 import { normalizeJournalTrade } from "@/lib/journal-types";
 import type { CurrencyCode } from "@/lib/settings";
 import { DEFAULT_CURRENCY } from "@/lib/settings";
+import { getAuthUserLastSignIn, listAuthUsers } from "@/lib/db/auth-users";
 import {
-  createSupabaseAdminClient,
-  createSupabaseAuthAdminClient,
-} from "@/lib/supabase/admin";
+  listFeedback,
+  listFeedbackEmailsByUser,
+  listFeedbackSummary,
+} from "@/lib/db/feedback";
+import { query } from "@/lib/db/pool";
 
 export type AdminFeedbackRow = {
   id: string;
@@ -26,7 +29,24 @@ export type AdminUserRow = {
   goalCount: number;
   createdAt: string;
   lastTradeSync: string | null;
+  lastSeen: string | null;
 };
+
+type AuthUserMeta = {
+  email: string | null;
+  lastSignInAt: string | null;
+};
+
+function laterIso(left: string | null | undefined, right: string | null | undefined) {
+  const a = left && Date.parse(left);
+  const b = right && Date.parse(right);
+  const aOk = typeof a === "number" && Number.isFinite(a);
+  const bOk = typeof b === "number" && Number.isFinite(b);
+  if (aOk && bOk) return a >= b ? left! : right!;
+  if (aOk) return left!;
+  if (bOk) return right!;
+  return null;
+}
 
 export type AdminTradeRow = {
   key: string;
@@ -65,17 +85,17 @@ type UserSettingsRow = {
   created_at: string;
   journal_trades: unknown;
   journal_trades_updated_at: string | null;
+  last_seen_at?: string | null;
+  display?: unknown;
 };
 
-type FeedbackDbRow = {
-  id: string;
-  user_id: string;
-  email: string;
-  name: string;
-  category: string;
-  message: string;
-  created_at: string;
-};
+function lastSeenFromDisplay(display: unknown): string | null {
+  if (!display || typeof display !== "object" || Array.isArray(display)) {
+    return null;
+  }
+  const value = (display as { last_seen_at?: unknown }).last_seen_at;
+  return typeof value === "string" && value.trim() ? value : null;
+}
 
 type GoalRow = {
   user_id: string;
@@ -98,44 +118,34 @@ function asCurrency(value: string): CurrencyCode {
   return DEFAULT_CURRENCY;
 }
 
-async function loadEmailByUserId(): Promise<Map<string, string>> {
-  const emails = new Map<string, string>();
+async function loadAuthByUserId(): Promise<Map<string, AuthUserMeta>> {
+  const auth = new Map<string, AuthUserMeta>();
 
   try {
-    const authAdmin = createSupabaseAuthAdminClient();
-    for (let page = 1; page <= 20; page += 1) {
-      const { data, error } = await authAdmin.auth.admin.listUsers({
-        page,
-        perPage: 200,
+    const users = await listAuthUsers();
+    for (const user of users) {
+      const lastSignInAt = (await getAuthUserLastSignIn(user.id)) ?? user.updatedAt;
+      auth.set(user.id, {
+        email: user.email,
+        lastSignInAt,
       });
-      if (error || !data?.users?.length) break;
-      for (const user of data.users) {
-        const email = user.email?.trim();
-        if (email) emails.set(user.id, email);
-      }
-      if (data.users.length < 200) break;
     }
   } catch {
     // Fall through to feedback emails below.
   }
 
-  if (emails.size > 0) return emails;
-
-  const admin = createSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("feedback_submissions")
-    .select("user_id, email")
-    .order("created_at", { ascending: false });
-
-  if (error || !data) return emails;
-
-  for (const row of data as { user_id: string; email: string }[]) {
-    if (row.email && !emails.has(row.user_id)) {
-      emails.set(row.user_id, row.email);
+  const feedbackRows = await listFeedbackEmailsByUser();
+  for (const row of feedbackRows) {
+    if (!row.email) continue;
+    const current = auth.get(row.user_id);
+    if (!current) {
+      auth.set(row.user_id, { email: row.email, lastSignInAt: null });
+    } else if (!current.email) {
+      auth.set(row.user_id, { ...current, email: row.email });
     }
   }
 
-  return emails;
+  return auth;
 }
 
 function startOfWeekIso(): string {
@@ -155,33 +165,16 @@ function sevenDaysAgoIso(): string {
 }
 
 export async function fetchAdminDashboardStats(): Promise<AdminDashboardStats> {
-  const admin = createSupabaseAdminClient();
-
-  const [feedbackRes, settingsRes, goalsRes] = await Promise.all([
-    admin
-      .from("feedback_submissions")
-      .select("id, category, created_at"),
-    admin
-      .from("user_settings")
-      .select(
-        "user_id, journal_trades, journal_trades_updated_at"
-      ),
-    admin.from("goals").select("user_id"),
+  const [feedback, settingsRes, goalsRes] = await Promise.all([
+    listFeedbackSummary(),
+    query<Pick<UserSettingsRow, "user_id" | "journal_trades" | "journal_trades_updated_at">>(
+      `SELECT user_id, journal_trades, journal_trades_updated_at FROM public.user_settings`
+    ),
+    query<GoalRow>(`SELECT user_id FROM public.goals`),
   ]);
 
-  if (feedbackRes.error) throw new Error(feedbackRes.error.message);
-  if (settingsRes.error) throw new Error(settingsRes.error.message);
-  if (goalsRes.error) throw new Error(goalsRes.error.message);
-
-  const feedback = (feedbackRes.data ?? []) as Pick<
-    FeedbackDbRow,
-    "id" | "category" | "created_at"
-  >[];
-  const settings = (settingsRes.data ?? []) as Pick<
-    UserSettingsRow,
-    "user_id" | "journal_trades" | "journal_trades_updated_at"
-  >[];
-  const goals = (goalsRes.data ?? []) as GoalRow[];
+  const settings = settingsRes.rows;
+  const goals = goalsRes.rows;
 
   const weekStart = startOfWeekIso();
   const weekAgo = sevenDaysAgoIso();
@@ -220,16 +213,9 @@ export async function fetchAdminDashboardStats(): Promise<AdminDashboardStats> {
 export async function fetchAdminFeedback(
   limit = 100
 ): Promise<AdminFeedbackRow[]> {
-  const admin = createSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("feedback_submissions")
-    .select("id, user_id, email, name, category, message, created_at")
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  const rows = await listFeedback(limit);
 
-  if (error) throw new Error(error.message);
-
-  return ((data ?? []) as FeedbackDbRow[]).map((row) => ({
+  return rows.map((row) => ({
     id: row.id,
     userId: row.user_id,
     email: row.email,
@@ -241,24 +227,17 @@ export async function fetchAdminFeedback(
 }
 
 export async function fetchAdminUsers(): Promise<AdminUserRow[]> {
-  const admin = createSupabaseAdminClient();
-
-  const [settingsRes, goalsRes, emailByUser] = await Promise.all([
-    admin
-      .from("user_settings")
-      .select(
-        "user_id, full_name, currency, created_at, journal_trades, journal_trades_updated_at"
-      )
-      .order("created_at", { ascending: false }),
-    admin.from("goals").select("user_id"),
-    loadEmailByUserId(),
+  const [settingsRes, goalsRes, authByUser] = await Promise.all([
+    query<UserSettingsRow>(
+      `SELECT user_id, full_name, currency, created_at, journal_trades, journal_trades_updated_at, display
+       FROM public.user_settings ORDER BY created_at DESC`
+    ),
+    query<GoalRow>(`SELECT user_id FROM public.goals`),
+    loadAuthByUserId(),
   ]);
 
-  if (settingsRes.error) throw new Error(settingsRes.error.message);
-  if (goalsRes.error) throw new Error(goalsRes.error.message);
-
-  const settings = (settingsRes.data ?? []) as UserSettingsRow[];
-  const goals = (goalsRes.data ?? []) as GoalRow[];
+  const settings = settingsRes.rows;
+  const goals = goalsRes.rows;
 
   const goalCountByUser = new Map<string, number>();
   for (const goal of goals) {
@@ -268,41 +247,41 @@ export async function fetchAdminUsers(): Promise<AdminUserRow[]> {
     );
   }
 
-  return settings.map((row) => ({
-    userId: row.user_id,
-    fullName: row.full_name || "—",
-    email: emailByUser.get(row.user_id) ?? null,
-    currency: row.currency,
-    tradeCount: tradeCountFromJournal(row.journal_trades),
-    goalCount: goalCountByUser.get(row.user_id) ?? 0,
-    createdAt: row.created_at,
-    lastTradeSync: row.journal_trades_updated_at,
-  }));
+  return settings.map((row) => {
+    const auth = authByUser.get(row.user_id);
+    return {
+      userId: row.user_id,
+      fullName: row.full_name || "—",
+      email: auth?.email ?? null,
+      currency: row.currency,
+      tradeCount: tradeCountFromJournal(row.journal_trades),
+      goalCount: goalCountByUser.get(row.user_id) ?? 0,
+      createdAt: row.created_at,
+      lastTradeSync: row.journal_trades_updated_at,
+      lastSeen: laterIso(
+        laterIso(row.last_seen_at, lastSeenFromDisplay(row.display)),
+        auth?.lastSignInAt
+      ),
+    };
+  });
 }
 
 export async function fetchAdminTrades(): Promise<AdminTradeRow[]> {
-  const admin = createSupabaseAdminClient();
   const [settingsRes, emailByUser] = await Promise.all([
-    admin
-      .from("user_settings")
-      .select("user_id, full_name, currency, journal_trades"),
-    loadEmailByUserId(),
+    query<Pick<UserSettingsRow, "user_id" | "full_name" | "currency" | "journal_trades">>(
+      `SELECT user_id, full_name, currency, journal_trades FROM public.user_settings`
+    ),
+    loadAuthByUserId(),
   ]);
 
-  if (settingsRes.error) throw new Error(settingsRes.error.message);
-
-  const settings = (settingsRes.data ?? []) as Pick<
-    UserSettingsRow,
-    "user_id" | "full_name" | "currency" | "journal_trades"
-  >[];
-
+  const settings = settingsRes.rows;
   const rows: AdminTradeRow[] = [];
 
   for (const account of settings) {
     if (!Array.isArray(account.journal_trades)) continue;
     const currency = asCurrency(account.currency);
     const userName = account.full_name?.trim() || "—";
-    const email = emailByUser.get(account.user_id) ?? null;
+    const email = emailByUser.get(account.user_id)?.email ?? null;
 
     for (const raw of account.journal_trades) {
       if (raw == null || typeof raw !== "object") continue;

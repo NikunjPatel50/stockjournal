@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import type { DeskInstrument } from "@/components/settings/instrument-desk-switch";
 import { useSettings } from "@/components/settings/settings-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,10 +16,23 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { TAG_COLORS } from "@/lib/settings";
+import { TAG_COLORS, type CustomTag } from "@/lib/settings";
 
-export function CustomizationSettings() {
-  const { settings, updateSettings } = useSettings();
+function StrategyTagEditor({
+  desk,
+  strategies,
+  tags,
+  onStrategiesChange,
+  onTagsChange,
+  strategyPlaceholder,
+}: {
+  desk: DeskInstrument;
+  strategies: string[];
+  tags: CustomTag[];
+  onStrategiesChange: (next: string[]) => void;
+  onTagsChange: (next: CustomTag[]) => void;
+  strategyPlaceholder: string;
+}) {
   const [strategyInput, setStrategyInput] = useState("");
   const [editingStrategy, setEditingStrategy] = useState<string | null>(null);
   const [tagInput, setTagInput] = useState("");
@@ -27,21 +41,11 @@ export function CustomizationSettings() {
   function addStrategy() {
     const value = strategyInput.trim();
     if (!value) return;
-    if (
-      settings.customization.strategies.some(
-        (s) => s.toLowerCase() === value.toLowerCase()
-      )
-    ) {
+    if (strategies.some((s) => s.toLowerCase() === value.toLowerCase())) {
       toast.error("Strategy already exists");
       return;
     }
-    updateSettings((prev) => ({
-      ...prev,
-      customization: {
-        ...prev.customization,
-        strategies: [...prev.customization.strategies, value],
-      },
-    }));
+    onStrategiesChange([...strategies, value]);
     setStrategyInput("");
     toast.success("Strategy added");
   }
@@ -49,64 +53,34 @@ export function CustomizationSettings() {
   function saveEditStrategy(original: string) {
     const value = strategyInput.trim();
     if (!value) return;
-    updateSettings((prev) => ({
-      ...prev,
-      customization: {
-        ...prev.customization,
-        strategies: prev.customization.strategies.map((s) =>
-          s === original ? value : s
-        ),
-      },
-    }));
+    onStrategiesChange(strategies.map((s) => (s === original ? value : s)));
     setEditingStrategy(null);
     setStrategyInput("");
     toast.success("Strategy updated");
   }
 
   function removeStrategy(name: string) {
-    updateSettings((prev) => ({
-      ...prev,
-      customization: {
-        ...prev.customization,
-        strategies: prev.customization.strategies.filter((s) => s !== name),
-      },
-    }));
+    onStrategiesChange(strategies.filter((s) => s !== name));
     toast.success("Strategy removed");
   }
 
   function addTag() {
     const label = tagInput.trim();
     if (!label) return;
-    if (
-      settings.customization.tags.some(
-        (t) => t.label.toLowerCase() === label.toLowerCase()
-      )
-    ) {
+    if (tags.some((t) => t.label.toLowerCase() === label.toLowerCase())) {
       toast.error("Tag already exists");
       return;
     }
-    updateSettings((prev) => ({
-      ...prev,
-      customization: {
-        ...prev.customization,
-        tags: [
-          ...prev.customization.tags,
-          { id: crypto.randomUUID(), label, color: tagColor },
-        ],
-      },
-    }));
+    onTagsChange([
+      ...tags,
+      { id: crypto.randomUUID(), label, color: tagColor },
+    ]);
     setTagInput("");
     toast.success("Tag added");
   }
 
   function removeTag(id: string) {
-    updateSettings((prev) => ({
-      ...prev,
-      customization: {
-        ...prev.customization,
-        tags: prev.customization.tags.filter((t) => t.id !== id),
-      },
-    }));
+    onTagsChange(tags.filter((t) => t.id !== id));
     toast.success("Tag removed");
   }
 
@@ -114,9 +88,13 @@ export function CustomizationSettings() {
     <div className="space-y-4">
       <Card className="border-border bg-card">
         <CardHeader>
-          <CardTitle>Strategies List</CardTitle>
+          <CardTitle>
+            {desk === "stocks" ? "Stock setups" : "Options structures"}
+          </CardTitle>
           <CardDescription>
-            Manage setup options used across Journal and filters
+            {desk === "stocks"
+              ? "Setups and playbooks for the equity journal and filters"
+              : "Strategy labels for spreads, condors, and single-leg logs"}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -127,7 +105,7 @@ export function CustomizationSettings() {
               placeholder={
                 editingStrategy
                   ? `Rename "${editingStrategy}"`
-                  : "Add strategy (e.g. VWAP Reversal)"
+                  : strategyPlaceholder
               }
             />
             {editingStrategy ? (
@@ -163,7 +141,7 @@ export function CustomizationSettings() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {settings.customization.strategies.map((strategy) => (
+            {strategies.map((strategy) => (
               <div
                 key={strategy}
                 className="flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-sm"
@@ -196,9 +174,11 @@ export function CustomizationSettings() {
 
       <Card className="border-border bg-card">
         <CardHeader>
-          <CardTitle>Custom Tag Manager</CardTitle>
+          <CardTitle>Tags</CardTitle>
           <CardDescription>
-            Pill tags for psychology, catalysts, and setup notes
+            {desk === "stocks"
+              ? "Catalysts, sector themes, and psychology markers for cash trades"
+              : "IV regime, earnings, assignment risk, and roll notes"}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -226,7 +206,11 @@ export function CustomizationSettings() {
             <Input
               value={tagInput}
               onChange={(e) => setTagInput(e.target.value)}
-              placeholder="Add tag (e.g. Earnings Play)"
+              placeholder={
+                desk === "stocks"
+                  ? "Add tag (e.g. Breakout, Earnings)"
+                  : "Add tag (e.g. High IV, 0DTE)"
+              }
             />
             <Button
               type="button"
@@ -234,12 +218,12 @@ export function CustomizationSettings() {
               className="gap-1 bg-emerald-600 hover:bg-emerald-600/90"
             >
               <Plus className="size-4" />
-              Add Tag
+              Add tag
             </Button>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {settings.customization.tags.map((tag) => (
+            {tags.map((tag) => (
               <Badge
                 key={tag.id}
                 className="gap-1.5 border px-2.5 py-1"
@@ -263,5 +247,44 @@ export function CustomizationSettings() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export function DeskJournalSettings({ desk }: { desk: DeskInstrument }) {
+  const { settings, updateSettings } = useSettings();
+
+  const strategies =
+    desk === "stocks"
+      ? settings.stocks.strategies
+      : settings.options.strategies;
+  const tags =
+    desk === "stocks" ? settings.stocks.tags : settings.options.tags;
+
+  return (
+    <StrategyTagEditor
+      key={desk}
+      desk={desk}
+      strategies={strategies}
+      tags={tags}
+      strategyPlaceholder={
+        desk === "stocks"
+          ? "Add setup (e.g. VWAP reversal)"
+          : "Add structure (e.g. Jade lizard)"
+      }
+      onStrategiesChange={(next) => {
+        updateSettings((prev) =>
+          desk === "stocks"
+            ? { ...prev, stocks: { ...prev.stocks, strategies: next } }
+            : { ...prev, options: { ...prev.options, strategies: next } }
+        );
+      }}
+      onTagsChange={(next) => {
+        updateSettings((prev) =>
+          desk === "stocks"
+            ? { ...prev, stocks: { ...prev.stocks, tags: next } }
+            : { ...prev, options: { ...prev.options, tags: next } }
+        );
+      }}
+    />
   );
 }

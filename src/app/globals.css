@@ -127,6 +127,43 @@
   --loss: oklch(0.65 0.2 25);
 }
 
+/* Marketing design tokens — enterprise dark theme (#0f1117 brand background). */
+:root {
+  --mkt-bg: #0f1117;
+  --mkt-surface-1: #151823;
+  --mkt-surface-2: #1b1f2d;
+  --mkt-border: #262b3a;
+  --mkt-text: #f3f5f9;
+  --mkt-text-secondary: #c2c8d6;
+  --mkt-text-muted: #8a93a6;
+  --mkt-accent: #34d399;
+  --mkt-positive: #34d399;
+  --mkt-negative: #f43f5e;
+  --mkt-ring: #34d399;
+}
+
+/* Scroll fade-in; disabled under reduced motion. */
+@keyframes mkt-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Reveal visibility is JS-driven inline (see kit/reveal.tsx); content is
+   visible by default so it never disappears without JS. */
+@media (prefers-reduced-motion: reduce) {
+  [data-mkt-reveal] {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
 html[data-color-semantics="colorblind"] {
   --profit: oklch(0.72 0.12 220);
   --loss: oklch(0.65 0.2 330);
@@ -167,6 +204,8 @@ html[data-density="comfortable"] {
   html {
     @apply h-full w-full font-sans;
     color-scheme: dark light;
+    hyphens: none;
+    -webkit-hyphens: none;
   }
   html.dark {
     color-scheme: dark;
@@ -400,5 +439,25 @@ input[type="number"]::-webkit-inner-spin-button {
 @media (prefers-reduced-motion: no-preference) {
   .app-scroll-main.is-scrolling .cv-section {
     content-visibility: auto;
+  }
+}
+
+@keyframes verdict-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.verdict-blink {
+  animation: verdict-blink 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verdict-blink {
+    animation: none;
   }
 }

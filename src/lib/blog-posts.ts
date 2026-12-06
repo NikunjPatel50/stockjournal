@@ -1,3 +1,4 @@
+import { FREE_OPTION_TRADING_JOURNAL_POST } from "@/lib/blog-posts/free-option-trading-journal";
 import { RISK_REWARD_RATIO_POST } from "@/lib/blog-posts/risk-reward-ratio-swing-trading";
 import { SWING_TRADING_PSYCHOLOGY_POST } from "@/lib/blog-posts/swing-trading-psychology-journal";
 import { SWING_TRADING_WATCHLIST_POST } from "@/lib/blog-posts/swing-trading-watchlist";
@@ -48,6 +49,7 @@ export type BlogPost = {
 };
 
 export const BLOG_POSTS: BlogPost[] = [
+  FREE_OPTION_TRADING_JOURNAL_POST,
   WEEKLY_BREAKOUT_STRATEGY_POST,
   TRADING_JOURNAL_PDF_POST,
   WHAT_IS_SWING_TRADING_POST,
@@ -84,7 +86,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "ul",
         items: [
-          "Ticker, direction, and asset class (equity, option, forex, crypto)",
+          "Ticker, direction, and asset class (stock or option)",
           "Entry and exit dates with prices, quantity, and fees",
           "Stop loss and profit target before you enter",
           "Strategy tag (breakout, pullback, earnings, etc.)",
@@ -125,7 +127,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "p",
-        text: "Open SwingTradingLog, log your next swing trade with stop and target filled in, and set a recurring Sunday reminder to review the week. Free forever, no credit card, the goal is consistency, not perfection on day one.",
+        text: "Open SwingTradingLog, log your next swing trade with stop and target filled in, and set a recurring Sunday reminder to review the week. If the book is mostly calls, puts, or spreads, use the /blog/free-option-trading-journal workflow so expiry and premium stay on the same position. Free forever, no credit card, the goal is consistency, not perfection on day one.",
       },
     ],
   },

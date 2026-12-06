@@ -33,7 +33,11 @@ export function LandingNavbar() {
         className="fixed inset-x-0 top-0 z-50 border-b border-border/80 bg-background/95 text-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80"
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
-          <Link href="/" className="inline-flex shrink-0 items-center">
+          <Link
+            href="/"
+            aria-label="SwingTradingLog home"
+            className="inline-flex shrink-0 items-center"
+          >
             <BrandLogo
               size="sm"
               markSize="md"

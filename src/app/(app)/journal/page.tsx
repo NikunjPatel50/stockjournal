@@ -26,6 +26,7 @@ import {
   computeJournalSummary,
   emptyFilters,
   filterJournalTrades,
+  formatMarketPrice,
   type JournalFilters,
   type JournalTrade,
 } from "@/lib/journal-types";
@@ -112,6 +113,10 @@ export default function JournalPage() {
   const { settings } = useSettings();
   const defaultCurrency = settings.profile.currency;
   const { trades: regionTrades, currency: activeCurrency } = useRegionTrades();
+  const stockTrades = useMemo(
+    () => regionTrades.filter((trade) => trade.assetClass !== "Options"),
+    [regionTrades]
+  );
   const [filters, setFilters] = useState<JournalFilters>(emptyFilters);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTrade, setEditingTrade] = useState<JournalTrade | null>(null);
@@ -126,8 +131,8 @@ export default function JournalPage() {
   }, []);
 
   const filtered = useMemo(
-    () => filterJournalTrades(regionTrades, filters),
-    [regionTrades, filters]
+    () => filterJournalTrades(stockTrades, filters),
+    [stockTrades, filters]
   );
   const activeTrades = useMemo(
     () => filtered.filter((t) => (t.status ?? "Closed") === "Active"),
@@ -138,22 +143,22 @@ export default function JournalPage() {
     [filtered]
   );
   const activePoolCount = useMemo(
-    () => regionTrades.filter((t) => (t.status ?? "Closed") === "Active").length,
-    [regionTrades]
+    () => stockTrades.filter((t) => (t.status ?? "Closed") === "Active").length,
+    [stockTrades]
   );
   const closedPoolCount = useMemo(
-    () => regionTrades.filter((t) => (t.status ?? "Closed") === "Closed").length,
-    [regionTrades]
+    () => stockTrades.filter((t) => (t.status ?? "Closed") === "Closed").length,
+    [stockTrades]
   );
   const summary = useMemo(() => computeJournalSummary(filtered), [filtered]);
 
   const { getEarningsDate, loading: earningsLoading } = useEarningsDates(
-    regionTrades,
+    stockTrades,
     activeCurrency
   );
 
   const { getQuote, quoteRevision } = useMarketQuotes();
-  const livePnl = useTodayDailyPnl(regionTrades, activeCurrency);
+  const livePnl = useTodayDailyPnl(stockTrades, activeCurrency);
 
   const filteredPnlRef = useRef<ReturnType<typeof computeFilteredPnl> | null>(
     null
@@ -320,6 +325,18 @@ export default function JournalPage() {
     [setTrades]
   );
 
+  const handleExitAtMarket = useCallback(
+    (closedLot: JournalTrade) => {
+      setTrades((prev) =>
+        prev.map((trade) => (trade.id === closedLot.id ? closedLot : trade))
+      );
+      toast.success(
+        `${closedLot.ticker} closed at ${formatMarketPrice(closedLot.exitPrice ?? 0, activeCurrency)}`
+      );
+    },
+    [setTrades, activeCurrency]
+  );
+
   const handleExportCsv = useCallback(() => {
     const csv = tradesToCsv(filtered);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -433,7 +450,7 @@ export default function JournalPage() {
 
       <div className="space-y-6">
         <JournalTable
-          title="Active trade log"
+          title="Active Trade Log"
           trades={activeTrades}
           totalTradeCount={activePoolCount}
           displayCurrency={activeCurrency}
@@ -443,11 +460,12 @@ export default function JournalPage() {
           onDuplicate={handleDuplicate}
           onDelete={handleDelete}
           onPartialExit={setPartialExitTrade}
+          onExitAtMarket={handleExitAtMarket}
         />
 
         {closedPoolCount > 0 ? (
           <JournalTable
-            title="Closed trades"
+            title="Closed Trades"
             collapsible
             trades={closedTrades}
             totalTradeCount={closedPoolCount}

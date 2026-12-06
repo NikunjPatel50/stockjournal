@@ -218,6 +218,7 @@ function RewardRiskCard({
     <AnimatedNumber
       value={plannedProfit}
       format={(amount) => formatCurrency(amount, displayCurrency)}
+      roll={false}
     />
   );
 
@@ -227,6 +228,7 @@ function RewardRiskCard({
     <AnimatedNumber
       value={plannedLoss}
       format={(amount) => formatCurrency(amount, displayCurrency)}
+      roll={false}
     />
   );
 
@@ -237,6 +239,7 @@ function RewardRiskCard({
           <AnimatedNumber
             value={accumulatedReward}
             format={(amount) => formatCurrency(amount, displayCurrency)}
+            roll={false}
           />
         )
       : "—";
@@ -248,6 +251,7 @@ function RewardRiskCard({
           <AnimatedNumber
             value={accumulatedRisk}
             format={(amount) => formatCurrency(amount, displayCurrency)}
+            roll={false}
           />
         )
       : "—";
@@ -495,6 +499,7 @@ export const JournalSummaryBar = memo(function JournalSummaryBar({
               <AnimatedValue
                 value={liveValue}
                 format={(amount) => formatCurrency(amount, displayCurrency)}
+                roll={false}
               />
             }
             valueTitle={liveValueTitle}
@@ -508,6 +513,7 @@ export const JournalSummaryBar = memo(function JournalSummaryBar({
               <AnimatedValue
                 value={filteredValue}
                 format={(amount) => formatCurrency(amount, displayCurrency)}
+                roll={false}
               />
             }
             valueTitle={filteredValueTitle}
@@ -522,6 +528,7 @@ export const JournalSummaryBar = memo(function JournalSummaryBar({
                 value={summary.winRate}
                 decimals={1}
                 signed={false}
+                roll={false}
               />
             }
             valueTitle={`${summary.winRate.toFixed(1)}%`}
@@ -536,6 +543,7 @@ export const JournalSummaryBar = memo(function JournalSummaryBar({
                 value={summary.accuracyPercent}
                 decimals={1}
                 signed={false}
+                roll={false}
               />
             }
             valueTitle={`${summary.accuracyPercent.toFixed(1)}%`}
@@ -549,6 +557,7 @@ export const JournalSummaryBar = memo(function JournalSummaryBar({
               <AnimatedNumber
                 value={summary.totalInvested}
                 format={(amount) => formatMarketPrice(amount, displayCurrency)}
+                roll={false}
               />
             }
             valueTitle={formatMarketPrice(summary.totalInvested, displayCurrency)}
@@ -564,6 +573,7 @@ export const JournalSummaryBar = memo(function JournalSummaryBar({
                 <AnimatedCurrency
                   value={openPnlValue}
                   currency={displayCurrency}
+                  roll={false}
                 />
               ) : (
                 openPnlValue
@@ -585,6 +595,7 @@ export const JournalSummaryBar = memo(function JournalSummaryBar({
               <AnimatedNumber
                 value={summary.totalWin}
                 format={(amount) => formatCurrency(amount, displayCurrency)}
+                roll={false}
               />
             }
             valueTitle={formatCurrency(summary.totalWin, displayCurrency)}
@@ -598,6 +609,7 @@ export const JournalSummaryBar = memo(function JournalSummaryBar({
               <AnimatedNumber
                 value={-summary.totalLoss}
                 format={(amount) => formatCurrency(amount, displayCurrency)}
+                roll={false}
               />
             }
             valueTitle={formatCurrency(-summary.totalLoss, displayCurrency)}

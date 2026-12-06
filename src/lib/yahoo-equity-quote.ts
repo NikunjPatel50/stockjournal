@@ -5,6 +5,7 @@ import {
   getListingMarket,
   yahooSymbolForListingMarket,
 } from "@/lib/equity-listing-markets";
+import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { normalizeEquityTicker } from "@/lib/ticker-normalize";
 
 const YAHOO_CHART = "https://query1.finance.yahoo.com/v8/finance/chart";
@@ -141,13 +142,17 @@ async function fetchYahooChartSymbol(
   if (options?.fresh) url.searchParams.set("_", String(Date.now()));
 
   try {
-    const res = await fetch(url.toString(), {
-      cache: "no-store",
-      headers: {
-        Accept: "application/json",
-        "User-Agent": "Mozilla/5.0 (compatible; SwingTradingLog/1.0)",
+    const res = await fetchWithTimeout(
+      url.toString(),
+      {
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "Mozilla/5.0 (compatible; SwingTradingLog/1.0)",
+        },
       },
-    });
+      8_000
+    );
     if (!res.ok) return null;
 
     const payload = (await res.json()) as {

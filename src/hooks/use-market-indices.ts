@@ -62,7 +62,10 @@ export function useMarketIndices(enabled = true) {
     const generation = ++generationRef.current;
 
     try {
-      const res = await fetch("/api/market-indices", { cache: "no-store" });
+      const res = await fetch("/api/market-indices", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(12_000),
+      });
       const data = (await res.json()) as {
         error?: string;
         indices?: Record<string, MarketIndexQuote | null>;

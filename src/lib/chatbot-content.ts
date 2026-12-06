@@ -15,19 +15,19 @@ export type ChatbotEntry = {
 };
 
 export const CHATBOT_GREETING =
-  "Hi! I’m the SwingTradingLog assistant. Pick a question below or type your own — I can answer from our site FAQ, pricing, and product pages.";
+  "Hi! I’m the SwingTradingLog assistant. Pick a question below or type your own. I can answer from our site FAQ, pricing, and product pages.";
 
 /** Free questions before email is required for follow-up. */
 export const CHATBOT_QUESTION_LIMIT = 3;
 
 export const CHATBOT_EMAIL_PROMPT =
-  "Thanks for your questions! If you’re open to it, please share your email — it helps us improve SwingTradingLog and follow up if we can be more helpful.";
+  "Thanks for your questions! If you’re open to it, please share your email. It helps us improve SwingTradingLog and follow up if we can be more helpful.";
 
 export const CHATBOT_EMAIL_HELPER =
   "Your email helps us improve the site and serve traders better. We won’t spam you.";
 
 export const CHATBOT_EMAIL_THANKS =
-  "Thank you — we appreciate it. You can keep asking questions here, or sign in free to explore the journal.";
+  "Thank you. We appreciate it. You can keep asking questions here, or sign in free to explore the journal.";
 
 export const CHATBOT_EMAIL_STORAGE_KEY = "swingtradinglog_chatbot_email";
 
@@ -42,7 +42,7 @@ const EXTRA_ENTRIES: ChatbotEntry[] = [
     id: "pricing",
     question: "Is SwingTradingLog free?",
     answer:
-      "Yes — full access is free during beta with no credit card required. Dashboard, journal, goals, analytics, CSV export, and workspace backup are included.",
+      "Yes. Full access is free during beta with no credit card required. Dashboard, journal, goals, analytics, CSV export, and workspace backup are included.",
     keywords: [
       "price",
       "pricing",
@@ -100,6 +100,31 @@ const EXTRA_ENTRIES: ChatbotEntry[] = [
       "Yes. Use the free position-size and risk calculator on the marketing site to plan R-multiples before you enter a swing trade.",
     keywords: ["risk", "calculator", "position size", "position-size", "r:r", "rr"],
     links: [{ label: "Open risk calculator", href: "/risk-calculator" }],
+  },
+  {
+    id: "options-journal",
+    question: "Do you have a free option trading journal?",
+    answer:
+      "Yes. SwingTradingLog logs calls, puts, and multi-leg spreads with strike, expiry, premium, and quantity on each leg. Review open versus closed P&L, then export CSV. No credit card.",
+    keywords: [
+      "option",
+      "options",
+      "option trading journal",
+      "free option trading journal",
+      "options journal",
+      "calls",
+      "puts",
+      "spread",
+      "credit spread",
+      "debit spread",
+    ],
+    links: [
+      {
+        label: "Free option trading journal guide",
+        href: "/blog/free-option-trading-journal",
+      },
+      { label: "Start free", href: "/login" },
+    ],
   },
   {
     id: "blog",
@@ -164,7 +189,15 @@ const FAQ_ENTRIES: ChatbotEntry[] = LANDING_FAQS.map((faq, index) => ({
         ? [{ label: "Sign in on desktop", href: "/login" }]
         : faq.question === "Can I import or export my trades?"
           ? [{ label: "Sign in to export", href: "/login" }]
-          : undefined,
+          : faq.question === "Is there a free option trading journal?" ||
+              faq.question === "Does it support options trading?"
+            ? [
+                {
+                  label: "Free option trading journal",
+                  href: "/blog/free-option-trading-journal",
+                },
+              ]
+            : undefined,
 }));
 
 export const CHATBOT_ENTRIES: ChatbotEntry[] = [...EXTRA_ENTRIES, ...FAQ_ENTRIES];

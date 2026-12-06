@@ -16,8 +16,8 @@ const DISALLOW = [
   "/calendar",
   "/feedback",
   "/changelog",
-  "/trading-guides",
-  "/risk-calculator",
+  "/options",
+  "/share",
 ];
 
 export default function robots(): MetadataRoute.Robots {

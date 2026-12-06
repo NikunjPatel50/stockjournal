@@ -5,6 +5,8 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "rec
 import {
   ArrowDownRight,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
   CircleDot,
   Clock3,
   Lightbulb,
@@ -12,11 +14,20 @@ import {
   Target,
 } from "lucide-react";
 import { AppPageHeader } from "@/components/app-page-header";
+import { OptionsPnlChartCard } from "@/components/options/analytics/options-pnl-chart-card";
 import { DataPanel, PanelEmpty } from "@/components/data-panel";
 import { useRegionTrades } from "@/components/journal/journal-market-provider";
+import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { PillSegment } from "@/components/ui/pill-segment";
+import { useOptionChainMarks } from "@/hooks/use-option-chain-marks";
+import { listedUnderlyingSpot } from "@/lib/option-chain-marks";
 import { useMarketQuotes } from "@/hooks/use-market-quotes";
-import { APP_CARD_SURFACE_CLASS, APP_PAGE_SHELL_CLASS } from "@/lib/app-shell";
+import {
+  APP_CARD_GRID_SURFACE_CLASS,
+  APP_CARD_SURFACE_CLASS,
+  APP_PAGE_SHELL_CLASS,
+} from "@/lib/app-shell";
 import {
   buildOptionsAnalytics,
   OPTIONS_ANALYTICS_RANGES,
@@ -26,7 +37,7 @@ import {
   type OptionsAnalyticsRange,
 } from "@/lib/options-analytics";
 import { optionsPositionFromTrade, type OptionsPositionView } from "@/lib/options-journal";
-import { optionsOpenUnrealizedPnl } from "@/lib/options-spread-mark";
+import { optionsPositionProfit } from "@/lib/options-spread-mark";
 import type { CurrencyCode } from "@/lib/settings";
 import { cn, NUMERIC_CLASS, NUMERIC_DISPLAY_CLASS } from "@/lib/utils";
 
@@ -78,7 +89,7 @@ function ScoreBlock({
   className?: string;
 }) {
   return (
-    <div className={cn("min-w-0 px-5 py-5", className)}>
+    <div className={cn("min-w-0 bg-card px-4 py-4 sm:px-5 sm:py-5", className)}>
       <p className={labelClass}>{label}</p>
       <div className="mt-2">{children}</div>
     </div>
@@ -136,6 +147,39 @@ function WinLossBar({
             Break-even {Math.round(breakeven)}%
           </span>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Average win vs average loss share of the typical payoff. */
+function ExpectancyPayoffBar({
+  avgWin,
+  avgLoss,
+  money,
+}: {
+  avgWin: number;
+  avgLoss: number;
+  money: (value: number) => string;
+}) {
+  const total = avgWin + avgLoss;
+  const winPct = total > 0 ? (avgWin / total) * 100 : 0;
+  const lossPct = total > 0 ? (avgLoss / total) * 100 : 0;
+  return (
+    <div>
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-muted">
+        <div className="bg-emerald-500" style={{ width: `${winPct}%` }} />
+        <div className="bg-rose-500" style={{ width: `${lossPct}%` }} />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
+          <span className="size-1.5 rounded-full bg-emerald-500" />
+          Avg win {avgWin ? money(avgWin) : "—"}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="size-1.5 rounded-full bg-rose-500" />
+          Avg loss {avgLoss ? money(-avgLoss) : "—"}
+        </span>
       </div>
     </div>
   );
@@ -297,13 +341,29 @@ function BreakdownTable({
   rows,
   currency,
   firstColumn,
+  pageSize,
 }: {
   rows: BreakdownRow[];
   currency: CurrencyCode;
   firstColumn: string;
+  pageSize?: number;
 }) {
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.pnl)));
+  const size = pageSize != null && pageSize > 0 ? pageSize : 0;
+  const paged = size > 0 && rows.length > size;
+  const pageCount = paged ? Math.ceil(rows.length / size) : 1;
+  const signature = rows.map((row) => row.key).join("\n");
+  const [page, setPage] = useState(0);
+  const [seen, setSeen] = useState(signature);
+  if (seen !== signature) {
+    setSeen(signature);
+    setPage(0);
+  }
+  const safePage = Math.min(page, pageCount - 1);
+  const visible = paged ? rows.slice(safePage * size, safePage * size + size) : rows;
+
   return (
+    <div>
     <div className="overflow-x-auto">
       <table className="w-full min-w-[34rem] text-left">
         <thead className="border-b border-border bg-muted/20">
@@ -317,7 +377,7 @@ function BreakdownTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {visible.map((row) => (
             <tr key={row.key} className="border-b border-border/60 last:border-0">
               <td className="px-4 py-3 text-sm font-medium text-foreground">{row.label}</td>
               <td className={cn("px-3 py-3 text-center text-sm", NUMERIC_CLASS)}>{row.trades}</td>
@@ -348,6 +408,43 @@ function BreakdownTable({
           ))}
         </tbody>
       </table>
+    </div>
+    {paged ? (
+      <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2">
+        <p className={cn("text-[11px] text-muted-foreground", NUMERIC_CLASS)}>
+          {safePage * size + 1}–{Math.min(rows.length, (safePage + 1) * size)} of{" "}
+          {rows.length}
+        </p>
+        <div className="flex items-center rounded-md border border-border/60 bg-background/70 p-0.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-md disabled:opacity-35"
+            disabled={safePage === 0}
+            onClick={() => setPage(safePage - 1)}
+            aria-label="Previous page"
+          >
+            <ChevronLeft className="size-3.5" />
+          </Button>
+          <span className={cn("min-w-[3.25rem] px-1 text-center text-[11px] font-medium text-foreground", NUMERIC_CLASS)}>
+            {safePage + 1}
+            <span className="text-muted-foreground"> / {pageCount}</span>
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-md disabled:opacity-35"
+            disabled={safePage >= pageCount - 1}
+            onClick={() => setPage(safePage + 1)}
+            aria-label="Next page"
+          >
+            <ChevronRight className="size-3.5" />
+          </Button>
+        </div>
+      </div>
+    ) : null}
     </div>
   );
 }
@@ -488,64 +585,6 @@ function EquityChart({ points, currency }: { points: EquityPoint[]; currency: Cu
   );
 }
 
-function StyleCompare({ rows, currency }: { rows: BreakdownRow[]; currency: CurrencyCode }) {
-  const credit = rows.find((r) => r.key === "credit");
-  const debit = rows.find((r) => r.key === "debit");
-  const sides = [
-    { row: credit, label: "Credit", hint: "Premium sellers", accent: "bg-emerald-500" },
-    { row: debit, label: "Debit", hint: "Premium buyers", accent: "bg-sky-500" },
-  ];
-  const total = (credit?.trades ?? 0) + (debit?.trades ?? 0);
-  return (
-    <div className="space-y-4">
-      <div>
-        <div className="flex justify-between text-[11px] text-muted-foreground">
-          <span>Credit {credit?.trades ?? 0}</span>
-          <span>Debit {debit?.trades ?? 0}</span>
-        </div>
-        <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-muted">
-          <div className="bg-emerald-500/80" style={{ width: `${total ? ((credit?.trades ?? 0) / total) * 100 : 0}%` }} />
-          <div className="bg-sky-500/75" style={{ width: `${total ? ((debit?.trades ?? 0) / total) * 100 : 0}%` }} />
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        {sides.map(({ row, label, hint, accent }) => (
-          <div key={label} className="rounded-lg border border-border/70 bg-muted/20 p-3">
-            <div className="flex items-center gap-1.5">
-              <span className={cn("size-2 rounded-full", accent)} />
-              <p className="text-xs font-semibold text-foreground">{label}</p>
-            </div>
-            <p className="text-[10px] text-muted-foreground">{hint}</p>
-            {row ? (
-              <>
-                <p className={cn("mt-3 text-xl font-semibold", NUMERIC_DISPLAY_CLASS, tone(row.pnl))}>
-                  {formatMoney(row.pnl, currency)}
-                </p>
-                <dl className="mt-2 space-y-1 text-[11px]">
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">Win rate</dt>
-                    <dd className={NUMERIC_CLASS}>{Math.round(row.winRate)}%</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">Avg / trade</dt>
-                    <dd className={cn(NUMERIC_CLASS, tone(row.avg))}>{formatMoney(row.avg, currency)}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">Profit factor</dt>
-                    <dd className={NUMERIC_CLASS}>{pf(row.profitFactor)}</dd>
-                  </div>
-                </dl>
-              </>
-            ) : (
-              <p className="mt-3 text-xs text-muted-foreground">No trades</p>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function OptionsAnalyticsWorkspace() {
   const { trades: regionTrades, currency } = useRegionTrades();
   const { getQuote, quoteRevision } = useMarketQuotes();
@@ -556,50 +595,41 @@ export function OptionsAnalyticsWorkspace() {
     () => regionTrades.filter((t) => t.assetClass === "Options").map(optionsPositionFromTrade),
     [regionTrades]
   );
+  const optionMarksRevision = useOptionChainMarks(positions);
   const a = useMemo(() => {
     void quoteRevision;
-    const openPnl = (p: OptionsPositionView) =>
-      optionsOpenUnrealizedPnl(p.source, getQuote(p.source)?.price ?? null);
-    return buildOptionsAnalytics(positions, range, money, openPnl);
-  }, [positions, range, money, getQuote, quoteRevision]);
+    void optionMarksRevision;
+    const markPnl = (p: OptionsPositionView) =>
+      optionsPositionProfit(
+        p.source,
+        listedUnderlyingSpot(p.underlying, getQuote(p.source)?.price)
+      );
+    return buildOptionsAnalytics(positions, range, money, markPnl);
+  }, [positions, range, money, getQuote, quoteRevision, optionMarksRevision]);
   const { kpis } = a;
   const closedCount = kpis.trades - kpis.openTrades;
 
-  const segmentClass = (active: boolean) =>
-    cn(
-      "rounded-[5px] px-3 py-1 text-xs font-semibold transition-colors",
-      active
-        ? "bg-emerald-600 text-white shadow-sm"
-        : "text-muted-foreground hover:text-foreground"
-    );
-
   const controls = (
-    <div className="inline-flex rounded-md border border-border bg-muted/60 p-0.5">
-      {OPTIONS_ANALYTICS_RANGES.map((r) => (
-        <button
-          key={r.value}
-          type="button"
-          onClick={() => setRange(r.value)}
-          className={segmentClass(range === r.value)}
-        >
-          {r.label}
-        </button>
-      ))}
-    </div>
+    <PillSegment
+      layoutId="options-analytics-range"
+      aria-label="Analytics range"
+      value={range}
+      onValueChange={setRange}
+      options={OPTIONS_ANALYTICS_RANGES.map((r) => ({ value: r.value, label: r.label }))}
+    />
   );
 
   const header = (
     <AppPageHeader
       eyebrow="Options Analytics"
       title="Analytics"
-      description="Booked results plus open positions at their live mark, and where the edge comes from."
       pageActions={controls}
     />
   );
 
   if (kpis.trades === 0) {
     return (
-      <div className={APP_PAGE_SHELL_CLASS}>
+      <div className={cn(APP_PAGE_SHELL_CLASS, "options-desk @container")}>
         {header}
         <PanelEmpty
           title={positions.length === 0 ? "No options trades yet" : "No trades in this period"}
@@ -624,17 +654,17 @@ export function OptionsAnalyticsWorkspace() {
   const hasCapture = a.captureBuckets.some((b) => b.count > 0);
 
   return (
-    <div className={APP_PAGE_SHELL_CLASS}>
+    <div className={cn(APP_PAGE_SHELL_CLASS, "options-desk @container")}>
       {header}
 
       <section
         className={cn(
-          APP_CARD_SURFACE_CLASS,
-          "grid min-w-0 grid-cols-1 divide-y divide-border lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)] lg:divide-x lg:divide-y-0"
+          APP_CARD_GRID_SURFACE_CLASS,
+          "grid min-w-0 grid-cols-1 gap-px sm:grid-cols-2 @3xl:grid-cols-4"
         )}
       >
         <ScoreBlock label="Net P&L">
-          <p className={cn("text-4xl font-semibold tracking-tight", NUMERIC_DISPLAY_CLASS, tone(kpis.netPnl))}>
+          <p className={cn("text-3xl font-semibold tracking-tight @3xl:text-4xl", NUMERIC_DISPLAY_CLASS, tone(kpis.netPnl))}>
             {formatMoney(kpis.netPnl, currency)}
           </p>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
@@ -659,7 +689,7 @@ export function OptionsAnalyticsWorkspace() {
         </ScoreBlock>
 
         <ScoreBlock label="Win Rate">
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <p className={cn("text-3xl font-semibold tracking-tight", NUMERIC_DISPLAY_CLASS)}>
               {decided ? `${Math.round(kpis.winRate)}%` : "—"}
             </p>
@@ -680,14 +710,14 @@ export function OptionsAnalyticsWorkspace() {
             <WinLossBar
               wins={kpis.wins}
               losses={kpis.losses}
-              total={kpis.trades}
+              total={closedCount}
               breakeven={kpis.breakevenWinRate}
             />
           </div>
         </ScoreBlock>
 
         <ScoreBlock label="Profit Factor">
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <p
               className={cn(
                 "text-3xl font-semibold tracking-tight",
@@ -705,6 +735,28 @@ export function OptionsAnalyticsWorkspace() {
           </div>
           <div className="mt-3">
             <ProfitFactorScale value={decided ? kpis.profitFactor : null} />
+          </div>
+        </ScoreBlock>
+
+        <ScoreBlock label="Expectancy">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <p
+              className={cn(
+                "text-3xl font-semibold tracking-tight",
+                NUMERIC_DISPLAY_CLASS,
+                closedCount ? tone(kpis.expectancy) : "text-foreground"
+              )}
+            >
+              {closedCount ? formatMoney(kpis.expectancy, currency) : "—"}
+            </p>
+            <span className="text-xs text-muted-foreground">Avg P&L per trade</span>
+          </div>
+          <div className="mt-3">
+            <ExpectancyPayoffBar
+              avgWin={kpis.avgWin}
+              avgLoss={kpis.avgLoss}
+              money={(value) => formatMoney(value, currency)}
+            />
           </div>
         </ScoreBlock>
       </section>
@@ -817,20 +869,15 @@ export function OptionsAnalyticsWorkspace() {
         </DataPanel>
       </section>
 
-      <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <DataPanel
-          title="Performance By Strategy"
-          subtitle="Which structures make and lose money."
-          meta={`${a.byStrategy.length} strateg${a.byStrategy.length === 1 ? "y" : "ies"}`}
-          flush
-        >
-          <BreakdownTable rows={a.byStrategy} currency={currency} firstColumn="Strategy" />
-        </DataPanel>
+      <OptionsPnlChartCard positions={positions} currency={currency} />
 
-        <DataPanel title="Credit Vs Debit" subtitle="Selling premium compared with buying it.">
-          <StyleCompare rows={a.byStyle} currency={currency} />
-        </DataPanel>
-      </section>
+      <DataPanel
+        title="Performance By Strategy"
+        meta={`${a.byStrategy.length} strateg${a.byStrategy.length === 1 ? "y" : "ies"}`}
+        flush
+      >
+        <BreakdownTable rows={a.byStrategy} currency={currency} firstColumn="Strategy" />
+      </DataPanel>
 
       <section className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <DataPanel title="Days To Expiry At Entry" subtitle="Net P&L by how far out you traded.">
@@ -888,15 +935,6 @@ export function OptionsAnalyticsWorkspace() {
           </div>
         </DataPanel>
       </section>
-
-      <DataPanel
-        title="Performance By Underlying"
-        subtitle="Where your options P&L comes from."
-        meta={`${a.byUnderlying.length} symbol${a.byUnderlying.length === 1 ? "" : "s"}`}
-        flush
-      >
-        <BreakdownTable rows={a.byUnderlying} currency={currency} firstColumn="Underlying" />
-      </DataPanel>
     </div>
   );
 }

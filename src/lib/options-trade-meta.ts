@@ -8,7 +8,14 @@ export type OptionsTemplateId =
   | "short_put"
   | "bull_put_spread"
   | "bear_call_spread"
-  | "iron_condor";
+  | "bull_call_spread"
+  | "bear_put_spread"
+  | "short_straddle"
+  | "short_strangle"
+  | "long_straddle"
+  | "long_strangle"
+  | "iron_condor"
+  | "iron_butterfly";
 
 export type OptionsLegMeta = {
   id: string;
@@ -46,6 +53,10 @@ export type OptionsTradeMeta = {
   payoff?: OptionsPayoffMetrics;
   spotAtEntry?: number;
   exitPlan?: OptionsExitPlanMeta;
+  /** Closed from the live mark in one click. `trade.pnl` is that mark. */
+  exitMarked?: boolean;
+  /** Keep logged strikes as-is (marketing fixtures). */
+  lockStrikes?: boolean;
 };
 
 export type OptionsExitPlanMeta = {

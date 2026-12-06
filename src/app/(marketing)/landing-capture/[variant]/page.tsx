@@ -9,6 +9,7 @@ const VARIANTS: LandingPreviewVariant[] = [
   "journal",
   "analytics",
   "calendar",
+  "options-journal",
 ];
 
 export default async function LandingCapturePage({

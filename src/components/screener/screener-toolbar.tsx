@@ -3,7 +3,6 @@
 import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
 
 export function ScreenerToolbar({
   query,
@@ -38,11 +37,11 @@ export function ScreenerToolbar({
             }
           }}
         >
-          <TabsList className={cn("h-9")}>
-            <TabsTrigger value="table" className="px-3 text-xs">
+          <TabsList variant="pill">
+            <TabsTrigger value="table" className="after:hidden">
               Table
             </TabsTrigger>
-            <TabsTrigger value="heatmap" className="px-3 text-xs">
+            <TabsTrigger value="heatmap" className="after:hidden">
               Heatmap
             </TabsTrigger>
           </TabsList>

@@ -26,6 +26,8 @@ import {
 import type { AssetClass } from "@/lib/journal-types";
 import type { ListingMarketId } from "@/lib/equity-listing-markets";
 
+export const maxDuration = 20;
+
 type QuoteRequestItem = {
   ticker?: string;
   assetClass?: string;

@@ -1,17 +1,16 @@
 import { format, parseISO, startOfMonth, subMonths } from "date-fns";
 import type { OptionsPositionView } from "@/lib/options-journal";
+import { optionsEntryNetCash } from "@/lib/options-entry-cash";
 import {
   buildOptionsPlan,
   optionsOpenUnrealizedPnl,
-  optionsSharesScale,
+  optionsPositionProfit,
   optionsSpreadMark,
+  optionsTargetStopProgress,
   planGreeks,
+  type OptionsTargetStopProgress,
   type PositionGreeks,
 } from "@/lib/options-spread-mark";
-import {
-  computeTargetStopProgress,
-  type TargetStopProgress,
-} from "@/lib/trade-target-progress";
 
 export type SpotSource = "live" | "entry" | "none";
 
@@ -28,18 +27,23 @@ export type DeskPosition = {
   margin: number;
   /** Signed ₹ premium: + received, − paid. */
   premium: number;
-  progress: TargetStopProgress | null;
+  progress: OptionsTargetStopProgress | null;
   risk: RiskState;
 };
 
 const NEAR_THRESHOLD = 70;
 
-function riskState(progress: TargetStopProgress | null): RiskState {
+function riskState(progress: OptionsTargetStopProgress | null): RiskState {
   if (!progress) return "unplanned";
-  if (progress.hasStop && progress.stopPct >= 100) return "stop";
-  if (progress.hasTarget && progress.targetPct >= 100) return "target";
-  if (progress.hasStop && progress.stopPct >= NEAR_THRESHOLD) return "near-stop";
-  if (progress.hasTarget && progress.targetPct >= NEAR_THRESHOLD) return "near-target";
+  const hasTarget =
+    progress.maxProfit != null && progress.maxProfit > 0;
+  const hasStop = progress.maxLoss != null && progress.maxLoss > 0;
+  if (!hasTarget && !hasStop) return "unplanned";
+  if (progress.marksPending) return "ok";
+  if (hasStop && progress.stopPct >= 100) return "stop";
+  if (hasTarget && progress.atTarget) return "target";
+  if (hasStop && progress.stopPct >= NEAR_THRESHOLD) return "near-stop";
+  if (hasTarget && progress.targetPct >= NEAR_THRESHOLD) return "near-target";
   return "ok";
 }
 
@@ -54,9 +58,11 @@ export function buildDeskPosition(
     liveSpot != null ? "live" : entrySpot != null ? "entry" : "none";
 
   const plan = spot != null ? buildOptionsPlan(trade, spot) : null;
-  const scale = optionsSharesScale(trade);
   const mark = optionsSpreadMark(trade, liveSpot);
-  const pnl = optionsOpenUnrealizedPnl(trade, liveSpot);
+  const pnl =
+    optionsPositionProfit(trade, liveSpot) ??
+    optionsOpenUnrealizedPnl(trade, liveSpot) ??
+    0;
 
   const payoff = trade.optionsMeta?.payoff;
   const capitalAtRisk =
@@ -64,16 +70,7 @@ export function buildDeskPosition(
       ? Math.abs(payoff.maxLoss)
       : (position.maxRisk ?? 0);
 
-  const progress =
-    mark != null
-      ? computeTargetStopProgress({
-          direction: trade.direction,
-          entryPrice: trade.entryPrice,
-          profitTarget: trade.profitTarget,
-          stopLoss: trade.stopLoss,
-          currentPrice: mark,
-        })
-      : null;
+  const progress = optionsTargetStopProgress(trade, liveSpot);
 
   return {
     position,
@@ -84,8 +81,7 @@ export function buildDeskPosition(
     greeks: plan && spot != null ? planGreeks(plan, spot) : null,
     capitalAtRisk,
     margin: payoff?.marginNeeded ?? payoff?.fundsNeeded ?? 0,
-    premium:
-      (trade.direction === "Short" ? 1 : -1) * trade.entryPrice * scale,
+    premium: optionsEntryNetCash(trade, liveSpot),
     progress,
     risk: riskState(progress),
   };

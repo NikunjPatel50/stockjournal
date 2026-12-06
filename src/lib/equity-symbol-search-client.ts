@@ -15,6 +15,15 @@ import {
   parseTickerInput,
 } from "@/lib/ticker-normalize";
 
+const NSE_INDEX_UNDERLYINGS: Record<string, string> = {
+  NIFTY: "Nifty 50",
+  BANKNIFTY: "Nifty Bank",
+  FINNIFTY: "Nifty Financial Services",
+  MIDCPNIFTY: "Nifty Midcap Select",
+  SENSEX: "BSE Sensex",
+  BANKEX: "BSE Bankex",
+};
+
 async function searchLocalNseSymbols(
   query: string,
   listingMarket: ListingMarketId
@@ -116,11 +125,23 @@ export async function resolveEquitySymbolForMarket(
     : trimmed;
   if (!searchText) return null;
 
+  const normalized = parseTickerInput(searchText);
+  if (listingMarket === "IN_NSE" || listingMarket === "IN_BSE") {
+    const indexName = NSE_INDEX_UNDERLYINGS[normalized];
+    if (indexName) {
+      return {
+        code: normalized,
+        name: indexName,
+        exchange: listingMarket === "IN_BSE" ? "BSE" : "NSE",
+        badge: "index",
+      };
+    }
+  }
+
   if (listingMarket === "IN_NSE") {
     const local = await searchLocalNseSymbols(searchText, listingMarket).catch(
       () => [] as SymbolSearchResult[]
     );
-    const normalized = parseTickerInput(searchText);
     const lowerQuery = searchText.toLowerCase();
     const exact = local.find(
       (row) =>

@@ -9,6 +9,8 @@ type DataPanelProps = {
   meta?: ReactNode;
   /** Replaces the meta slot with interactive controls. */
   action?: ReactNode;
+  /** Extra classes for the action slot. Use when the control is wider than the default meta chip. */
+  actionClassName?: string;
   footer?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -23,6 +25,7 @@ export function DataPanel({
   subtitle,
   meta,
   action,
+  actionClassName,
   footer,
   children,
   className,
@@ -45,7 +48,7 @@ export function DataPanel({
           ) : null}
         </div>
         {action ?? (meta ? <PanelMeta>{meta}</PanelMeta> : null) ? (
-          <div className="w-full min-w-0 sm:w-auto sm:max-w-[18rem]">
+          <div className={cn("w-full min-w-0 sm:w-auto sm:max-w-[18rem]", actionClassName)}>
             {action ?? (meta ? <PanelMeta>{meta}</PanelMeta> : null)}
           </div>
         ) : null}

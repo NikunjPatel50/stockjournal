@@ -29,6 +29,7 @@ import {
   ChevronRight,
   Copy,
   LineChart,
+  LogOut,
   Pencil,
   Split,
   Trash2,
@@ -47,6 +48,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { useJournalMarket } from "@/components/journal/journal-market-provider";
 import {
   displayTradeOutcome,
@@ -61,6 +63,7 @@ import {
   subscribeHoldTimeClock,
   useHoldTimeClock,
 } from "@/hooks/use-hold-time-clock";
+import { applyPartialExit } from "@/lib/partial-exit";
 import { resolveTradePnlDisplay, resolveMaxProfitLossDisplay, formatTradeRiskReward, computeActivePortfolioWeights } from "@/lib/trade-pnl";
 import {
   computeTradeDailyPnlFromQuote,
@@ -73,6 +76,7 @@ import {
   type JournalColumnPrefs,
 } from "@/lib/journal-column-prefs";
 import { JournalColumnsMenu } from "@/components/journal/journal-columns-menu";
+import { formatDateTimeFieldValue } from "@/components/journal/datetime-field";
 import { MarketSessionTimer } from "@/components/journal/market-session-timer";
 import { TargetStopProgressBar } from "@/components/journal/target-stop-progress-bar";
 import { useEarningsDates } from "@/hooks/use-earnings-dates";
@@ -95,9 +99,9 @@ import {
 const CELL_X = "px-3";
 const CELL_CENTER = "flex w-full items-center justify-center text-center";
 const EXPAND_COL_WIDTH = "1.75rem";
-/** Room for the action control group (chart / edit / duplicate / delete ± partial). */
-const ACTIONS_COL_WIDTH = "11.5rem";
-const DEFAULT_CLOSED_TABLE_PAGE_SIZE = 10;
+/** Room for exit, partial, chart, edit, duplicate, and delete. */
+const ACTIONS_COL_WIDTH = "13.25rem";
+const DEFAULT_CLOSED_TABLE_PAGE_SIZE = 20;
 const NARROW_COLUMN_WIDTHS: Record<string, string> = {
   quantity: "2.75rem",
   riskReward: "3.5rem",
@@ -108,7 +112,7 @@ const NARROW_COLUMN_CLASS: Record<string, string> = {
   quantity: "w-11 max-w-11 px-1",
   riskReward: "w-14 max-w-14 px-1",
   holdTimeHours: "w-[3.25rem] max-w-[3.25rem] px-1",
-  actions: "w-[11.5rem] min-w-[11.5rem] max-w-[11.5rem] px-1",
+  actions: "w-[13.25rem] min-w-[13.25rem] max-w-[13.25rem] px-1",
   targetStopProgress: "min-w-[9rem] px-1.5",
 };
 
@@ -407,6 +411,7 @@ function LiveCompactTradeCard({
   onPartialExit,
   touchFriendly,
   highlightedRowCategory,
+  onExitAtMarket,
 }: {
   trade: JournalTrade;
   displayCurrency: CurrencyCode;
@@ -422,6 +427,7 @@ function LiveCompactTradeCard({
   onPartialExit?: (t: JournalTrade) => void;
   touchFriendly: boolean;
   highlightedRowCategory: RowAccentCategory | null;
+  onExitAtMarket?: (trade: JournalTrade) => void;
 }) {
   const quote = useTradeQuote(trade, displayCurrency);
   const pnlDisplay = resolveTradePnlDisplay(trade, quote, displayCurrency);
@@ -575,6 +581,7 @@ function LiveCompactTradeCard({
               onPartialExit={onPartialExit}
               displayCurrency={displayCurrency}
               compact
+              onExitAtMarket={onExitAtMarket}
               touchFriendly={touchFriendly}
             />
           </div>
@@ -610,6 +617,7 @@ const MemoLiveCompactTradeCard = memo(
     prev.onDuplicate === next.onDuplicate &&
     prev.onDelete === next.onDelete &&
     prev.onPartialExit === next.onPartialExit &&
+    prev.onExitAtMarket === next.onExitAtMarket &&
     prev.earnings?.nextEarningsDate === next.earnings?.nextEarningsDate &&
     tradeQuoteDisplayFieldsEqual(prev.trade, next.trade)
 );
@@ -1535,6 +1543,7 @@ function TradeActions({
   onDuplicate,
   onDelete,
   onPartialExit,
+  onExitAtMarket,
   displayCurrency = DEFAULT_CURRENCY,
   className,
   compact = false,
@@ -1545,14 +1554,34 @@ function TradeActions({
   onDuplicate: (t: JournalTrade) => void;
   onDelete: (ids: string[]) => void;
   onPartialExit?: (t: JournalTrade) => void;
+  onExitAtMarket?: (trade: JournalTrade) => void;
   displayCurrency?: CurrencyCode;
   className?: string;
   compact?: boolean;
   touchFriendly?: boolean;
 }) {
+  const quote = useTradeQuote(trade, displayCurrency);
   const actionSize = touchFriendly ? "icon" : compact ? "icon" : "icon-sm";
   const actionButtonClass = touchFriendly ? "size-9" : undefined;
   const isActive = (trade.status ?? "Closed") === "Active";
+
+  const exitAtMarket = () => {
+    const price = quote?.price;
+    if (price == null || !(price > 0)) {
+      toast.error(`No live price for ${trade.ticker} yet`);
+      return;
+    }
+    try {
+      const { closedLot } = applyPartialExit(trade, {
+        exitPrice: Math.round(price * 100) / 100,
+        quantity: trade.quantity,
+        exitDate: formatDateTimeFieldValue(new Date()),
+      });
+      onExitAtMarket?.(closedLot);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't exit this trade");
+    }
+  };
 
   return (
     <div
@@ -1562,6 +1591,19 @@ function TradeActions({
       )}
       onClick={(e) => e.stopPropagation()}
     >
+      {isActive && onExitAtMarket ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size={actionSize}
+          className={cn(actionButtonClass, "rounded-md text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-400")}
+          title="Exit at current price"
+          aria-label="Exit at current price"
+          onClick={exitAtMarket}
+        >
+          <LogOut className="size-4" />
+        </Button>
+      ) : null}
       {isActive && onPartialExit ? (
         <Button
           type="button"
@@ -1639,6 +1681,8 @@ interface JournalTableProps {
   onDelete: (ids: string[]) => void;
   /** Active trades only — opens partial exit flow. */
   onPartialExit?: (trade: JournalTrade) => void;
+  /** Active trades only — closes the full position at the live price. */
+  onExitAtMarket?: (trade: JournalTrade) => void;
   /** Show column visibility menu (default true). */
   showColumnsMenu?: boolean;
   /** Poll live quotes for active rows (default true). */
@@ -1693,6 +1737,7 @@ function journalTableInnerPropsEqual(
     prev.onDuplicate === next.onDuplicate &&
     prev.onDelete === next.onDelete &&
     prev.onPartialExit === next.onPartialExit &&
+    prev.onExitAtMarket === next.onExitAtMarket &&
     prev.showColumnsMenu === next.showColumnsMenu &&
     prev.enableLiveQuotes === next.enableLiveQuotes &&
     prev.collapsible === next.collapsible &&
@@ -1917,16 +1962,17 @@ const MemoJournalTableInner = memo(JournalTableInner, journalTableInnerPropsEqua
 
 function JournalTableInner({
   trades,
-  title = "Trade log",
+  title = "Trade Log",
   totalTradeCount,
   displayCurrency: displayCurrencyProp,
   onEdit,
   onDuplicate,
   onDelete,
   onPartialExit,
+  onExitAtMarket,
+  collapsible = false,
   showColumnsMenu = true,
   enableLiveQuotes = true,
-  collapsible = false,
   getEarningsDate: getEarningsDateProp,
   earningsLoading: earningsLoadingProp,
   quoteSlice,
@@ -1980,6 +2026,7 @@ function JournalTableInner({
   const onPartialExitRef = useRef(onPartialExit);
   const holdNowRef = useRef(Date.now());
   const displayCurrencyRef = useRef(displayCurrency);
+  const onExitAtMarketRef = useRef(onExitAtMarket);
   const getQuoteRef = useRef(getQuote);
   const quotesLoadingRef = useRef(quotesLoading);
   const expandedRowIdsRef = useRef(expandedRowIds);
@@ -1990,6 +2037,9 @@ function JournalTableInner({
   onDuplicateRef.current = onDuplicate;
   onDeleteRef.current = onDelete;
   onPartialExitRef.current = onPartialExit;
+  displayCurrencyRef.current = displayCurrency;
+  getQuoteRef.current = getQuote;
+  onExitAtMarketRef.current = onExitAtMarket;
   displayCurrencyRef.current = displayCurrency;
   getQuoteRef.current = getQuote;
   quotesLoadingRef.current = quotesLoading;
@@ -2355,7 +2405,7 @@ function JournalTableInner({
             onDuplicate={onDuplicateRef.current}
             onDelete={onDeleteRef.current}
             onPartialExit={onPartialExitRef.current}
-            displayCurrency={displayCurrencyRef.current}
+            onExitAtMarket={onExitAtMarketRef.current}
           />
         ),
       },
@@ -2576,12 +2626,13 @@ function JournalTableInner({
               onPartialExit={onPartialExit}
               touchFriendly={isMobile}
               highlightedRowCategory={highlightedRowCategory}
+              onExitAtMarket={onExitAtMarket}
             />
           ))}
         </ul>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[74rem] table-fixed border-separate border-spacing-0 text-center text-sm">
+          <table className="w-full min-w-[76rem] table-fixed border-separate border-spacing-0 text-center text-sm">
             <colgroup>
               {visibleColumns.map((col) => (
                 <col

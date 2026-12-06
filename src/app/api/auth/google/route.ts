@@ -1,45 +1,43 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { auth } from "@/lib/auth";
 import { AUTH_NEXT_COOKIE, AUTH_NEXT_MAX_AGE, sanitizeAuthNextPath } from "@/lib/auth-next";
 import { GOOGLE_OAUTH_HINT_COOKIE } from "@/lib/google-oauth-hint";
-import { createSupabaseOAuthRouteClient } from "@/lib/supabase/route-client";
+import { oauthCallbackRedirect, publicRequestOrigin } from "@/lib/dev-auth-origin";
+import { applyMobileOAuthCookie } from "@/lib/mobile-oauth-bridge";
 
 export async function GET(request: NextRequest) {
-  const pickAccount = request.nextUrl.searchParams.get("pick_account") === "1";
-  const loginHint = request.cookies.get(GOOGLE_OAUTH_HINT_COOKIE)?.value?.trim();
+  const fromApp = request.nextUrl.searchParams.get("mobile") === "1";
   const authNext = sanitizeAuthNextPath(
     request.nextUrl.searchParams.get("next")
   );
 
-  const { supabase, applyCookiesTo } = createSupabaseOAuthRouteClient(request);
+  const origin = publicRequestOrigin(request);
+  const callbackURL = new URL("/api/auth/oauth-complete", origin);
+  if (fromApp) callbackURL.searchParams.set("mobile", "1");
+  if (authNext && !fromApp) callbackURL.searchParams.set("next", authNext);
 
-  const queryParams: Record<string, string> = {};
-  if (pickAccount) {
-    queryParams.prompt = "select_account";
-  } else if (loginHint) {
-    queryParams.login_hint = loginHint;
-  }
+  const pickAccount = request.nextUrl.searchParams.get("pick_account") === "1";
+  const loginHint = request.cookies.get(GOOGLE_OAUTH_HINT_COOKIE)?.value?.trim();
 
-  const redirectTo = new URL("/api/auth/callback", request.nextUrl.origin).toString();
-
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo,
-      ...(Object.keys(queryParams).length > 0 ? { queryParams } : {}),
+  const result = await auth.api.signInSocial({
+    body: {
+      provider: "google",
+      callbackURL: callbackURL.toString(),
+      ...(pickAccount ? { additionalParams: { prompt: "select_account" } } : {}),
+      ...(!pickAccount && loginHint ? { loginHint } : {}),
     },
+    headers: request.headers,
   });
 
-  if (error || !data?.url) {
-    console.error("[oauth] init failed:", error?.message);
-    return NextResponse.redirect(
-      new URL("/login?error=oauth_failed", request.url)
-    );
+  if (!result?.url) {
+    console.error("[oauth] init failed");
+    return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
   }
 
-  const response = NextResponse.redirect(data.url);
-  applyCookiesTo(response);
+  const response = NextResponse.redirect(result.url);
+  applyMobileOAuthCookie(response, fromApp);
 
-  if (authNext) {
+  if (authNext && !fromApp) {
     response.cookies.set(AUTH_NEXT_COOKIE, authNext, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

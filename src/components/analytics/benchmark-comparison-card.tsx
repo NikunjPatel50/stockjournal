@@ -18,6 +18,7 @@ import {
   ChartTooltip,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { PillSegment } from "@/components/ui/pill-segment";
 import { useMarketQuotes } from "@/hooks/use-market-quotes";
 import { benchmarkForRegion } from "@/lib/benchmark-return";
 import {
@@ -368,23 +369,17 @@ export const BenchmarkComparisonCard = memo(function BenchmarkComparisonCard({
         ) : null}
 
         <div className="flex w-full min-w-0 justify-start sm:justify-end">
-          <div className="flex w-full max-w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-muted/50 p-1 sm:w-auto">
-            {PORTFOLIO_CHART_TIMEFRAMES.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => setTimeframe(item.value)}
-                className={cn(
-                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                  timeframe === item.value
-                    ? "border border-border bg-muted text-foreground shadow-sm"
-                    : "border border-transparent text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <PillSegment
+            layoutId="benchmark-chart-timeframe"
+            aria-label="Benchmark chart range"
+            className="w-full flex-wrap sm:w-max"
+            value={timeframe}
+            onValueChange={setTimeframe}
+            options={PORTFOLIO_CHART_TIMEFRAMES.map((item) => ({
+              value: item.value,
+              label: item.label,
+            }))}
+          />
         </div>
       </div>
     </div>

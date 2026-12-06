@@ -6,7 +6,12 @@ import {
   saveSettings,
   type AppSettings,
 } from "@/lib/settings";
-import { LANDING_FIXTURE_TRADES, LANDING_PREVIEW_USER_ID } from "@/lib/landing-fixture-trades";
+import {
+  LANDING_FIXTURE_TRADES,
+  LANDING_PREVIEW_USER_ID,
+  markLandingFixtureActive,
+  seedLandingOptionMarks,
+} from "@/lib/landing-fixture-trades";
 import {
   TRADES_UPDATED_EVENT,
   USER_STORAGE_BOUND_EVENT,
@@ -21,9 +26,9 @@ import {
 const PREVIEW_SETTINGS: AppSettings = {
   ...defaultSettings,
   profile: {
-    fullName: "Demo User",
-    handle: "demo",
-    initials: "DU",
+    fullName: "Aarav Mehta",
+    handle: "aarav",
+    initials: "AM",
     currency: "INR",
     startingBalance: 100000,
   },
@@ -43,6 +48,8 @@ export function LandingFixtureSeeder({ children }: { children: ReactNode }) {
     );
     window.dispatchEvent(new Event(USER_STORAGE_BOUND_EVENT));
     window.dispatchEvent(new Event(TRADES_UPDATED_EVENT));
+    markLandingFixtureActive();
+    seedLandingOptionMarks();
   }, []);
 
   return children;

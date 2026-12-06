@@ -5,16 +5,14 @@ type TradingRoute = {
   options: string;
 };
 
-/** Stock tabs hidden from navigation in options mode. */
-export const STOCKS_ONLY_HREFS = new Set(["/screener"]);
-
 /** Trading tabs that have a separate options page. Account pages stay shared. */
 export const TRADING_ROUTES: TradingRoute[] = [
   { stocks: "/dashboard", options: "/options/dashboard" },
   { stocks: "/calendar", options: "/options/calendar" },
   { stocks: "/analytics", options: "/options/analytics" },
-  { stocks: "/screener", options: "/options/dashboard" },
+  { stocks: "/screener", options: "/options/screener" },
   { stocks: "/journal", options: "/options/journal" },
+  { stocks: "/pnl", options: "/options/pnl" },
 ];
 
 export function instrumentHref(href: string, mode: InstrumentMode) {

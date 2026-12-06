@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { AdminAccessProvider } from "@/components/admin/admin-access-provider";
 import { JournalTradesProvider } from "@/components/journal-trades-provider";
+import { InstrumentModeProvider } from "@/components/instrument-mode-provider";
 import { JournalMarketProvider } from "@/components/journal/journal-market-provider";
 import { LandingFixtureSeeder } from "@/components/landing/landing-fixture-seeder";
 import { MarketQuotesProvider } from "@/components/market-quotes-provider";
@@ -24,12 +25,25 @@ const AnalyticsPage = dynamic(() => import("@/app/(app)/analytics/page"), {
 const CalendarPage = dynamic(() => import("@/app/(app)/calendar/page"), {
   ssr: false,
 });
+const OptionsJournalPage = dynamic(
+  () => import("@/app/(app)/options/journal/page"),
+  { ssr: false }
+);
 
 export type LandingPreviewVariant =
   | "dashboard"
   | "journal"
   | "analytics"
-  | "calendar";
+  | "calendar"
+  | "options-journal";
+
+const VARIANT_PATH: Record<LandingPreviewVariant, string> = {
+  dashboard: "/dashboard",
+  journal: "/journal",
+  analytics: "/analytics",
+  calendar: "/calendar",
+  "options-journal": "/journal",
+};
 
 function PreviewPage({ variant }: { variant: LandingPreviewVariant }) {
   switch (variant) {
@@ -41,25 +55,28 @@ function PreviewPage({ variant }: { variant: LandingPreviewVariant }) {
       return <AnalyticsPage />;
     case "calendar":
       return <CalendarPage />;
+    case "options-journal":
+      return <OptionsJournalPage />;
     default:
       return null;
   }
 }
 
 export function LandingAppPreview({ variant }: { variant: LandingPreviewVariant }) {
-  const activePath = `/${variant}`;
+  const activePath = VARIANT_PATH[variant];
 
   return (
     <SettingsProvider>
       <LandingFixtureSeeder>
         <UserStorageProvider
           userId={LANDING_PREVIEW_USER_ID}
-          userDisplayName="Demo User"
+          userDisplayName="Aarav Mehta"
         >
           <AdminAccessProvider isAdmin={false}>
             <JournalTradesProvider>
               <JournalMarketProvider>
                 <MarketQuotesProvider>
+                  <InstrumentModeProvider>
                   <div className="dark flex h-dvh min-h-0 w-full min-w-0 overflow-hidden bg-background">
                     <Sidebar pathnameOverride={activePath} />
                     <main
@@ -69,6 +86,7 @@ export function LandingAppPreview({ variant }: { variant: LandingPreviewVariant 
                       <PreviewPage variant={variant} />
                     </main>
                   </div>
+                  </InstrumentModeProvider>
                 </MarketQuotesProvider>
               </JournalMarketProvider>
             </JournalTradesProvider>

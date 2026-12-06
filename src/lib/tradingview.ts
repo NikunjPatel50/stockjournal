@@ -114,6 +114,24 @@ export function openNseTradingViewDailyChart(ticker: string): boolean {
   );
 }
 
+export function openNseTradingViewHourlyChart(ticker: string): boolean {
+  const symbol = tradingViewSymbolForTrade(
+    { ticker, assetClass: "Equities", listingMarket: "IN_NSE" },
+    "INR"
+  );
+  if (!symbol || typeof window === "undefined") return false;
+  const params = new URLSearchParams({
+    symbol,
+    interval: "60",
+  });
+  window.open(
+    `https://www.tradingview.com/chart/?${params.toString()}`,
+    "_blank",
+    "noopener,noreferrer"
+  );
+  return true;
+}
+
 const YAHOO_INDEX_TO_TV: Record<string, string> = {
   "^NSEI": "NSE:NIFTY",
   "^NSEBANK": "NSE:BANKNIFTY",

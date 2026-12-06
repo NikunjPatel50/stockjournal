@@ -28,9 +28,9 @@ export default function BlogPage() {
             Swing Trading Insights &amp; Strategies
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Guides on free trading journals, PDF vs online logs, swing trading
-            strategy, stock trading journals, day trading reviews, and risk
-            management.
+            Guides on a free option trading journal, PDF vs online logs, swing
+            trading strategy, stock trading journals, day trading reviews, and
+            risk management.
           </p>
         </header>
 

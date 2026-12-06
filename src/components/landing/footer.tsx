@@ -1,23 +1,24 @@
 import Link from "next/link";
 import { BrandLogo, BRAND_NAME } from "@/components/brand-logo";
-import { MARKETING_NAV_LINKS } from "@/lib/marketing-nav";
 import { cn } from "@/lib/utils";
 
 const columns = [
   {
     title: "Product",
     links: [
-      ...MARKETING_NAV_LINKS.filter((link) =>
-        ["Features", "Roadmap", "Pricing"].includes(link.label)
-      ),
-      { label: "Changelog", href: "/changelog" },
+      { label: "App preview", href: "/preview" },
+      { label: "Pricing", href: "/pricing" },
+      { label: "Roadmap", href: "/roadmap" },
     ],
   },
   {
     title: "Resources",
     links: [
       { label: "Blog", href: "/blog" },
+      { label: "Free options journal", href: "/blog/free-option-trading-journal" },
       { label: "FAQ", href: "/faq" },
+      { label: "Trading guides", href: "/trading-guides" },
+      { label: "Risk calculator", href: "/risk-calculator" },
     ],
   },
   {
@@ -34,13 +35,16 @@ export function LandingFooter() {
     <footer className="border-t border-border px-4 pt-12 pb-8 sm:px-6">
       <div className="mx-auto grid max-w-6xl gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="sm:col-span-2 lg:col-span-1">
-          <Link href="/" className="inline-flex items-center">
+          <Link
+            href="/"
+            aria-label="SwingTradingLog home"
+            className="inline-flex items-center"
+          >
             <BrandLogo size="sm" markSize="md" framedMark={false} priority />
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-            Free trading app and online journal for swing trading, stock trading,
-            options, and forex with dashboard analytics, gap risk, and shareable
-            trade cards.{" "}
+            Free trading journal for swing trading stocks and options, with
+            dashboard analytics, overnight gap risk, and shareable trade cards.{" "}
             <Link
               href="/privacy"
               className="underline-offset-2 hover:underline"

@@ -16,9 +16,11 @@ import {
 } from "@/lib/screener/snapshot-store";
 import { getNseScreenerSessionDate } from "@/lib/screener/session";
 import {
+  fetchYahooHourlyBars,
   fetchYahooReturnSnapshot,
   yahooSymbolForNseTicker,
   type SymbolReturnSnapshot,
+  type YahooHourlySnapshot,
 } from "@/lib/screener/yahoo-returns";
 
 export const YAHOO_FETCH_CONCURRENCY = 48;
@@ -29,6 +31,7 @@ export type UniverseSnapshot = {
 };
 
 const inflight = new Map<string, Promise<SymbolReturnSnapshot>>();
+const hourlyInflight = new Map<string, Promise<YahooHourlySnapshot>>();
 let universeInflight: Promise<UniverseSnapshot[]> | null = null;
 let universePending = false;
 
@@ -68,6 +71,34 @@ export async function loadYahooReturnsSnapshot(
     return await request;
   } finally {
     if (inflight.get(cacheKey) === request) inflight.delete(cacheKey);
+  }
+}
+
+export async function loadYahooHourlyBars(
+  symbol: string,
+  fresh = false
+): Promise<YahooHourlySnapshot> {
+  const cacheKey = `yahoo-hourly:${symbol}`;
+  if (!fresh) {
+    const cached = getScreenerCache<YahooHourlySnapshot>(cacheKey);
+    if (cached) return cached;
+    const pending = hourlyInflight.get(cacheKey);
+    if (pending) return pending;
+  }
+
+  const request = (async () => {
+    const snapshot = await fetchYahooHourlyBars(symbol);
+    if (snapshot.bars.length > 0) {
+      setScreenerCache(cacheKey, snapshot, persistTtlMs());
+    }
+    return snapshot;
+  })();
+
+  hourlyInflight.set(cacheKey, request);
+  try {
+    return await request;
+  } finally {
+    if (hourlyInflight.get(cacheKey) === request) hourlyInflight.delete(cacheKey);
   }
 }
 

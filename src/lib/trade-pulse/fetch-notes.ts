@@ -1,4 +1,5 @@
-import { createSupabaseServerClient, getCurrentUser } from "@/lib/supabase/server";
+import { listTradePulseNotesForUserOnDate } from "@/lib/db/trade-pulse-notes";
+import { getCurrentUser } from "@/lib/session";
 import {
   mapTradePulseNoteRow,
   pulseDateKey,
@@ -11,19 +12,8 @@ export async function fetchCurrentUserTradePulseNotes(
   const user = await getCurrentUser();
   if (!user) return [];
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("trade_pulse_notes")
-    .select("*")
-    .eq("pulse_date", pulseDateKey(asOf))
-    .order("generated_at", { ascending: false });
-
-  if (error) {
-    console.error("[trade-pulse] user fetch failed", error.message);
-    throw new Error(error.message);
-  }
-
-  if (!data) return [];
+  const pulseDate = pulseDateKey(asOf);
+  const data = await listTradePulseNotesForUserOnDate(user.id, pulseDate);
 
   return data.map((row) =>
     mapTradePulseNoteRow(row as Parameters<typeof mapTradePulseNoteRow>[0])

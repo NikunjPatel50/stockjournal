@@ -32,34 +32,34 @@ export function AppPageHeader({
   if (isMobile) {
     return (
       <div className={cn("space-y-3 border-b border-border/60 pb-3", className)}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            {eyebrow ? (
-              <p
-                className={cn(
-                  "text-[10px] font-medium text-muted-foreground",
-                  overlineEyebrow && "uppercase tracking-wider"
-                )}
-              >
-                {eyebrow}
-              </p>
-            ) : null}
-            <h1
+        <div className="min-w-0">
+          {eyebrow ? (
+            <p
               className={cn(
-                "truncate font-semibold tracking-tight text-foreground",
-                eyebrow ? "mt-0.5 text-lg leading-snug" : "text-lg leading-snug"
+                "text-[10px] font-medium text-muted-foreground",
+                overlineEyebrow && "uppercase tracking-wider"
               )}
             >
-              {title}
-            </h1>
-          </div>
-          <HeaderActions
-            compact
-            className={cn("shrink-0 flex-nowrap", actionsClassName)}
-          />
+              {eyebrow}
+            </p>
+          ) : null}
+          <h1
+            className={cn(
+              "font-semibold tracking-tight text-balance text-foreground",
+              eyebrow ? "mt-0.5 text-lg leading-snug" : "text-lg leading-snug"
+            )}
+          >
+            {title}
+          </h1>
         </div>
+        <HeaderActions
+          compact
+          className={cn("w-full flex-wrap justify-start", actionsClassName)}
+        />
         {pageActions ? (
-          <div className="flex w-full items-center gap-2">{pageActions}</div>
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+            {pageActions}
+          </div>
         ) : null}
       </div>
     );

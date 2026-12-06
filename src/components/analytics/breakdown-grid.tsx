@@ -353,17 +353,11 @@ export function ExecutionTimingCard({ heatmap }: { heatmap: HeatCell[] }) {
       </CardHeader>
       <CardContent className="pt-4">
         <Tabs defaultValue="session">
-          <TabsList className="mb-3 h-8 bg-muted p-0.5">
-            <TabsTrigger
-              value="session"
-              className="h-7 px-2.5 text-xs data-active:font-semibold"
-            >
+          <TabsList variant="pill" className="mb-3">
+            <TabsTrigger value="session" className="after:hidden">
               By session
             </TabsTrigger>
-            <TabsTrigger
-              value="weekday"
-              className="h-7 px-2.5 text-xs data-active:font-semibold"
-            >
+            <TabsTrigger value="weekday" className="after:hidden">
               By weekday
             </TabsTrigger>
           </TabsList>

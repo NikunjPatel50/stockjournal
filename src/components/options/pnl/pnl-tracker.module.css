@@ -1,0 +1,1754 @@
+.root {
+  --brand: var(--primary);
+  --brand-700: color-mix(in oklab, var(--primary) 82%, black);
+  --brand-50: color-mix(in oklab, var(--primary) 16%, var(--card));
+  --ink: var(--foreground);
+  --ink-2: var(--card-foreground);
+  --muted: var(--muted-foreground);
+  --faint: color-mix(in oklab, var(--muted-foreground) 72%, transparent);
+  --line: var(--border);
+  --bg: var(--background);
+  --hover: var(--muted);
+  --pos: var(--profit);
+  --pos-bg: color-mix(in oklab, var(--profit) 16%, var(--card));
+  --neg: var(--loss);
+  --neg-bg: color-mix(in oklab, var(--loss) 16%, var(--card));
+  --input: var(--background);
+  --on-brand: var(--primary-foreground);
+  --card-edge: color-mix(in oklab, var(--foreground) 28%, transparent);
+  --card-surface: color-mix(in oklab, var(--card) 94%, var(--background));
+  --card-face: linear-gradient(
+    168deg,
+    color-mix(in oklab, var(--card) 98%, white) 0%,
+    var(--card-surface) 46%,
+    color-mix(in oklab, var(--card-surface) 90%, var(--foreground) 5%) 100%
+  );
+  --card-raise:
+    inset 0 1px 0 color-mix(in oklab, white 28%, transparent),
+    0 1px 0 color-mix(in oklab, var(--foreground) 5%, transparent),
+    0 22px 48px -20px color-mix(in oklab, var(--foreground) 18%, transparent),
+    0 10px 22px -12px color-mix(in oklab, var(--foreground) 10%, transparent);
+  --shadow: var(--card-raise);
+  --radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  text-transform: capitalize;
+}
+
+.root input,
+.root select,
+.root textarea {
+  text-transform: none;
+}
+
+.root button,
+.root input,
+.root select {
+  font: inherit;
+}
+
+.main {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trackBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px;
+  border: 2px solid var(--card-edge);
+  border-radius: 16px;
+  background: var(--card-face);
+  box-shadow: var(--card-raise);
+}
+
+.trackBack {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 8%, var(--card));
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trackBack svg {
+  width: 16px;
+  height: 16px;
+}
+
+.trackBack:hover {
+  background: var(--brand-50);
+  color: var(--brand);
+}
+
+.view > * + * {
+  margin-top: 12px;
+}
+
+.view > .pageHead + * {
+  margin-top: 8px;
+}
+
+.pageHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+  margin-top: 0;
+}
+
+.pageHead h1 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.pageHead p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.toolbarTight {
+  margin-bottom: -6px;
+}
+
+.rootSummaryTight {
+  margin-top: -6px;
+  gap: 8px;
+}
+
+.summaryPillStack {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.periodFilter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.periodSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 3px;
+}
+
+.periodBtn {
+  border: 0;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.periodBtnActive {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.root select,
+.root input[type="text"],
+.root input[type="number"],
+.root input[type="date"] {
+  background: var(--input);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  min-width: 0;
+}
+
+.root select:focus,
+.root input:focus {
+  outline: 2px solid var(--brand-50);
+  border-color: var(--brand);
+}
+
+.card {
+  background: var(--card-face);
+  border: 2px solid var(--card-edge);
+  border-radius: var(--radius);
+  box-shadow: var(--card-raise);
+  padding: 18px;
+}
+
+.card h2 {
+  margin: 0 0 18px;
+  font-size: 16px;
+}
+
+.card h2 small {
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 28px;
+}
+
+.gridCharts {
+  gap: 12px;
+}
+
+.gridPeriod {
+  gap: 12px;
+}
+
+.gridPeriod .splitGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 899px) {
+  .gridPeriod {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gridKpi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 1100px) {
+  .gridKpi { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+.kpiLabel {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.kpiValue {
+  font-size: 22px;
+  font-weight: 700;
+  margin-top: 6px;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiSub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.kpiDetail {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+  white-space: pre-line;
+}
+
+.kpiSplit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.kpiMain { min-width: 0; }
+
+.extremes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  text-align: center;
+}
+
+.extremes > div + div {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+.extremes .kpiValue {
+  font-size: 18px;
+}
+
+.kpiRates {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 7.5rem;
+  margin: 0;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
+
+.kpiRate {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.kpiRate b {
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.pos { color: var(--pos); }
+.neg { color: var(--neg); }
+.muted { color: var(--muted); }
+
+.chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--brand-50);
+  color: var(--brand);
+}
+
+.chipPos { background: var(--pos-bg); color: var(--pos); }
+.chipNeg { background: var(--neg-bg); color: var(--neg); }
+
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.actionCol {
+  width: 5.25rem;
+  max-width: 5.25rem;
+  text-align: center;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.root th.num {
+  text-align: right;
+}
+
+.root th.actionCol {
+  text-align: center;
+}
+
+.dayCol {
+  width: auto;
+}
+
+.dayColAction {
+  width: 5.25rem;
+}
+
+.root table.dayTableOpen col.dayCol {
+  width: calc((100% - 5.25rem) / 7);
+}
+
+.root table.dayTableOpen col.dayColAction {
+  width: 5.25rem;
+}
+
+.root table.dayTableClosed col.dayCol {
+  width: calc((100% - 5.25rem) / 10);
+}
+
+.root table.dayTableClosed col.dayColAction {
+  width: 5.25rem;
+}
+
+.sortBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sortBtn span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mobileSort {
+  display: none;
+}
+
+.root td {
+  vertical-align: middle;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.root table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.root th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--foreground);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in oklab, var(--foreground) 6%, var(--card));
+}
+
+.root th:first-child { border-top-left-radius: 10px; }
+.root th:last-child { border-top-right-radius: 10px; }
+
+.root td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.root tr:last-child td { border-bottom: 0; }
+
+.total td {
+  font-weight: 700;
+  background: var(--brand-50);
+}
+
+.root table.dayTable {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.root table.dayTable th,
+.root table.dayTable td {
+  box-sizing: border-box;
+  width: auto;
+  padding: 10px 8px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.root table.dayTable th.actionCol,
+.root table.dayTable td.actionCol {
+  width: 5.25rem;
+  max-width: 5.25rem;
+  padding-inline: 6px;
+}
+
+.root table.dayTable th.num,
+.root table.dayTable td.num {
+  text-align: center;
+}
+
+.root table.dayTable th:nth-child(2),
+.root table.dayTable td:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.root table.dayTable .sortBtn {
+  justify-content: center;
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.root table.dayTable .actions {
+  justify-content: center;
+}
+
+.dayTableExitTrigger {
+  width: 100%;
+  min-width: 0;
+  max-width: 7.25rem;
+  margin-inline: auto;
+  display: block;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.dayTableExitTrigger:hover {
+  border-color: var(--line);
+  background: color-mix(in oklab, var(--foreground) 5%, var(--card));
+  color: var(--foreground);
+}
+
+.dayTableExitTrigger:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--brand) 55%, transparent);
+  border-color: var(--brand);
+}
+
+.dayTableInput {
+  width: 100%;
+  min-width: 0;
+  max-width: 7.25rem;
+  margin-inline: auto;
+  display: block;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.dayTableInput::placeholder {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.dayTableInput:focus {
+  outline: 2px solid color-mix(in oklab, var(--brand) 55%, transparent);
+  border-color: var(--brand);
+}
+
+.dayTableInputError {
+  border-color: var(--neg);
+}
+
+.dayTableSaveBtn {
+  min-height: 32px;
+  padding-inline: 10px;
+}
+
+.tablePager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.tablePagerRange {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tablePagerControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tablePagerCount {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tablePagerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.tablePagerBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.editing td { background: var(--brand-50); }
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-width: 0;
+}
+
+.crumbItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.crumb {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.trackBar .trackBack,
+.trackBar .crumbCurrent {
+  font-weight: 700;
+}
+
+.crumb:hover {
+  background: var(--brand-50);
+  color: var(--brand);
+}
+
+.crumbCurrent,
+.crumbCurrent:hover {
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 700;
+  cursor: default;
+}
+
+.crumbSep {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+  flex: 0 0 auto;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 20px;
+}
+
+.dayPage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dayStrip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dayStats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.dayStat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+}
+
+.dayStat + .dayStat {
+  border-left: 1px solid var(--line);
+}
+
+.dayStat span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.dayStat strong {
+  color: var(--foreground);
+  font-size: 20px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dayStat:first-child strong {
+  font-size: 24px;
+}
+
+.dayWhen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px;
+  border: 2px solid color-mix(in oklab, var(--foreground) 32%, transparent);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.dayWhenLabel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 9.5rem;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.dayWhenLabel span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dayWhenLabel strong {
+  color: var(--foreground);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dayStep {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--on-brand);
+  cursor: pointer;
+  box-shadow: 0 1px 6px color-mix(in oklab, var(--brand) 45%, transparent);
+}
+
+.dayStep svg {
+  width: 20px;
+  height: 20px;
+}
+
+.dayStep:hover:not(:disabled) {
+  background: var(--brand-700);
+}
+
+.dayStep:disabled {
+  background: color-mix(in oklab, var(--foreground) 10%, var(--card));
+  color: var(--muted);
+  box-shadow: none;
+  cursor: default;
+}
+
+.dayForm {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.tradeEditDialog {
+  width: min(26rem, calc(100vw - 2rem));
+  max-width: min(26rem, calc(100vw - 2rem));
+  padding: 1.25rem 1.35rem 1.35rem;
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--card-edge);
+  box-shadow: var(--card-raise);
+  text-transform: none;
+}
+
+.tradeEditDialogHead {
+  padding-right: 2.5rem;
+  margin-bottom: 2px;
+}
+
+.tradeEditTitle {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+
+.tradeEditForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 2px;
+}
+
+.tradeEditField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: inherit;
+}
+
+.tradeEditLabel {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--muted);
+  text-transform: none;
+}
+
+.tradeEditField input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.tradeEditCatWrap {
+  width: 100%;
+}
+
+.tradeEditCatWrap > * {
+  width: 100%;
+  max-width: 100%;
+}
+
+.tradeEditRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tradeEditFooter {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.tradeEditFooter .btn {
+  min-height: 40px;
+  padding-inline: 16px;
+}
+
+.dayFormSlot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dayFormLabel {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--muted);
+  min-height: 15px;
+}
+
+.catToggle {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  width: 100%;
+  height: 44px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 8%, var(--card));
+  isolation: isolate;
+}
+
+.catToggleThumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 2);
+  border-radius: 999px;
+  background: var(--brand);
+  box-shadow: 0 1px 4px color-mix(in oklab, var(--brand) 45%, transparent);
+  transition: transform 0.28s cubic-bezier(0.33, 1, 0.68, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.catToggle[data-category="equity"] .catToggleThumb {
+  transform: translateX(100%);
+}
+
+.catToggle button {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color 0.22s ease,
+    opacity 0.15s ease;
+}
+
+.catToggle button[aria-pressed="true"] {
+  color: var(--on-brand);
+}
+
+.catToggle button[aria-pressed="false"] {
+  opacity: 0.92;
+}
+
+.catToggle button:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--brand) 70%, transparent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catToggleThumb,
+  .catToggle button {
+    transition: none;
+  }
+}
+
+.dayForm label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.dayForm input {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.calcField {
+  background: color-mix(in srgb, var(--line) 55%, var(--card));
+  color: var(--foreground);
+  cursor: default;
+}
+
+.dayActions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.dayActions .btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.dayActions .dayFormAddBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+}
+
+.dayFormAddIcon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.dayError {
+  margin: 0;
+  color: var(--neg);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dayEmpty {
+  padding: 18px 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 639px) {
+  .trackBar {
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+
+  .crumbs {
+    flex: 1 1 100%;
+  }
+
+  .dayStats {
+    grid-template-columns: 1fr;
+  }
+
+  .dayStat + .dayStat {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .dayStat {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .dayStat strong,
+  .dayStat:first-child strong {
+    font-size: 18px;
+  }
+
+  .dayWhenLabel {
+    min-width: 0;
+  }
+
+  .dayActions .btn,
+  .dayActions button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  .dayFormAddBtn {
+    flex: 0 0 42px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1099px) {
+  .dayForm {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .catToggle,
+  .dayActions,
+  .dayError {
+    grid-column: 1 / -1;
+  }
+
+  .dayTable {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 719px) {
+  .mobileSort {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .mobileSort .sortBtn {
+    width: auto;
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--card);
+  }
+
+  .tableWrap {
+    overflow: visible;
+    border: 0;
+  }
+
+  .dayTable thead {
+    display: none;
+  }
+
+  .dayTable,
+  .dayTable tbody {
+    display: block;
+  }
+
+  .dayTable tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 10px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+  }
+
+  .dayTable td {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    text-align: center;
+  }
+
+  .dayTable td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .dayTable td[data-label="Instrument"],
+  .dayTable td[data-label="Action"] {
+    grid-column: 1 / -1;
+  }
+
+  .dayTable td[data-label="Action"]::before {
+    content: none;
+  }
+
+  .dayTable tr.total {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .dayTable tr.total td {
+    display: block;
+    padding: 0;
+  }
+
+  .dayTable tr.total td[data-label="Total"] {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+
+  .dayTable tr.total td[data-label="P&L"] {
+    flex-shrink: 0;
+    font-size: 18px;
+    line-height: 1.2;
+    text-align: right;
+  }
+
+  .dayTable tr.total td[data-label="Total"]::before,
+  .dayTable tr.total td[data-label="P&L"]::before {
+    content: none;
+  }
+
+  .dayTable tr.total td.totalRest,
+  .dayTable tr.total td[data-label="Capital (₹)"],
+  .dayTable tr.total td[data-label="Book / cap"],
+  .dayTable tr.total td[data-label="Return"],
+  .dayTable tr.total td[data-label="Result"],
+  .dayTable tr.total td[data-label="Hold (days)"] {
+    display: none;
+  }
+
+  .totalRest {
+    display: none;
+  }
+}
+
+@media (min-width: 1100px) {
+  .dayStrip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .dayForm {
+    width: 100%;
+    box-sizing: border-box;
+    grid-template-columns:
+      152px
+      minmax(120px, 0.45fr)
+      minmax(84px, 1fr)
+      minmax(84px, 1fr)
+      auto;
+    align-items: start;
+    column-gap: 10px;
+    row-gap: 8px;
+  }
+
+  .dayFormSubmit {
+    justify-self: end;
+    min-width: 0;
+  }
+
+  .dayFormSubmit .dayActions {
+    flex-wrap: nowrap;
+  }
+
+  .dayFormSubmit .btn {
+    white-space: nowrap;
+    padding-inline: 18px;
+  }
+
+  .dayError {
+    grid-column: 1 / -1;
+  }
+}
+
+.tile {
+  text-align: left;
+  background: var(--card-face);
+  border: 2px solid var(--card-edge);
+  border-radius: 12px;
+  padding: 22px;
+  cursor: pointer;
+  box-shadow: var(--card-raise);
+  color: var(--ink);
+}
+
+.tile:hover {
+  border-color: var(--brand);
+  transform: translateY(-1px);
+}
+
+.tileName { font-weight: 650; }
+.tileSub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.tileAmt {
+  font-size: 17px;
+  font-weight: 700;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tileNone { color: var(--faint); font-weight: 500; font-size: 13px; }
+
+.form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  align-items: end;
+}
+
+@media (min-width: 900px) {
+  .form { grid-template-columns: 140px minmax(0, 1.2fr) 150px minmax(0, 1fr) auto; }
+}
+
+.form label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+
+.form input,
+.form select { width: 100%; }
+
+.btn {
+  border: 0;
+  background: var(--brand);
+  color: var(--on-brand);
+  padding: 10px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn:hover { background: var(--brand-700); }
+
+.ghost {
+  background: var(--card);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+}
+
+.ghost:hover { border-color: var(--brand); color: var(--brand); background: var(--card); }
+
+.danger { background: var(--neg-bg); color: var(--neg); }
+.danger:hover { background: var(--neg); color: var(--on-brand); }
+
+.sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+}
+.iconBtn svg { width: 15px; height: 15px; }
+
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.hint { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+.empty { text-align: center; color: var(--muted); padding: 28px 10px; }
+
+.chart { width: 100%; height: auto; display: block; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+
+.tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  background: var(--card);
+  color: var(--ink-2);
+  padding: 14px 16px 12px;
+  border: 2px solid color-mix(in oklab, var(--line) 65%, transparent);
+  border-radius: 14px;
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.42),
+    0 0 0 1px color-mix(in oklab, var(--ink) 6%, transparent);
+  font-size: 13px;
+  min-width: 240px;
+  opacity: 0;
+  z-index: 60;
+}
+
+.tipShow { opacity: 1; }
+
+.tipGood {
+  border-color: color-mix(in oklab, var(--pos) 72%, white);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.42),
+    0 0 0 4px color-mix(in oklab, var(--pos) 48%, transparent);
+}
+
+.tipBad {
+  border-color: color-mix(in oklab, var(--neg) 78%, white);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.42),
+    0 0 0 4px color-mix(in oklab, var(--neg) 48%, transparent);
+}
+
+.tipTitle {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  margin-bottom: 10px;
+  color: var(--ink);
+}
+
+.tipRow { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; padding: 4px 0; }
+.tipRow span:first-child { color: var(--muted); opacity: 1; font-weight: 600; }
+.tipRow b { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; color: var(--ink); }
+
+.tipNet {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--hover) 55%, transparent);
+}
+
+.tipNet b { font-size: 18px; font-weight: 700; }
+
+.tipGood .tipNet { background: color-mix(in oklab, var(--pos) 34%, var(--card)); }
+.tipBad .tipNet { background: color-mix(in oklab, var(--neg) 34%, var(--card)); }
+
+:global(.dark) .tip .pos {
+  color: color-mix(in oklab, var(--pos) 88%, white);
+}
+
+:global(.dark) .tip .neg {
+  color: color-mix(in oklab, var(--neg) 86%, white);
+}
+
+.bar { cursor: pointer; }
+.bar:hover .fill { opacity: 0.85; }
+
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.cardHead h2 { margin: 0; }
+
+.headTools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.headTools select { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+
+.tradesHeadTools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.tradesFilterSwitch {
+  height: 36px;
+  padding: 3px;
+}
+
+.count {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.winBadge { background: var(--pos-bg); color: var(--pos); }
+.lossBadge { background: var(--neg-bg); color: var(--neg); }
+
+.winCard { border-top: 3px solid var(--pos); }
+.lossCard { border-top: 3px solid var(--neg); }
+
+.listTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.listSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 6%, var(--card));
+}
+
+.listBtn {
+  border: 0;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.listBtnActive {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.tradeList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tradeRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.tradeRowWin {
+  background: color-mix(in oklab, var(--pos) 10%, var(--card));
+  border-color: color-mix(in oklab, var(--pos) 32%, var(--line));
+}
+
+.tradeRowLoss {
+  background: color-mix(in oklab, var(--neg) 10%, var(--card));
+  border-color: color-mix(in oklab, var(--neg) 32%, var(--line));
+}
+
+.tradeMain { min-width: 0; }
+
+.tradeName {
+  overflow: hidden;
+  color: var(--foreground);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tradeDate {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tradePnl {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.splitGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.splitTile {
+  border: 2px solid var(--card-edge);
+  border-radius: 14px;
+  background: var(--card-face);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, white 20%, transparent),
+    0 8px 18px -10px color-mix(in oklab, var(--foreground) 12%, transparent);
+  padding: 12px;
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.splitTileLabel {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.splitTileValue {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.splitTileMeta {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+@media (min-width: 900px) {
+  .splitGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.ycToolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.yrNav { display: flex; align-items: center; gap: 4px; }
+.yrNav button {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-2);
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 16px;
+}
+.yrNav button:hover { border-color: var(--brand); color: var(--brand); }
+.yrTitle { font-size: 14px; font-weight: 700; padding: 0 6px; min-width: 48px; text-align: center; }
+
+.ycStats { display: flex; gap: 8px; flex-wrap: wrap; }
+.ycStat {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 999px;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ycStat .lbl {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.ycStat .val { font-size: 13px; font-weight: 700; margin-top: 0; font-variant-numeric: tabular-nums; }
+
+.ycGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.mc {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 16px 16px 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+}
+.mcHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.mcName {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.mcName:hover { color: var(--brand); }
+.mcTotal { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mcDow,
+.mcDays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.mcDow span { font-size: 10px; color: var(--faint); font-weight: 600; padding-bottom: 4px; }
+.yc {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--ink-2);
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  font-family: inherit;
+}
+.yc:hover { background: var(--hover); color: var(--ink); }
+.ycWk { color: var(--faint); cursor: default; }
+.ycWk:hover { background: transparent; }
+.ycHol { color: var(--faint); text-decoration: line-through; cursor: default; }
+.ycHol:hover { background: transparent; }
+.ycOff { visibility: hidden; }
+.ycWin { background: var(--pos); color: var(--on-brand); font-weight: 700; }
+.ycLoss { background: var(--neg); color: var(--on-brand); font-weight: 700; }
+.ycWin:hover,
+.ycLoss:hover { outline: 2px solid color-mix(in oklab, white 55%, transparent); outline-offset: -2px; }
+.ycToday {
+  box-shadow: inset 0 0 0 2px var(--primary);
+  font-weight: 800;
+}
+.ycToday:not(.ycWin):not(.ycLoss) {
+  background: color-mix(in oklab, var(--primary) 22%, transparent);
+  color: var(--primary);
+}
+.ycToday:not(.ycWin):not(.ycLoss):hover {
+  background: color-mix(in oklab, var(--primary) 32%, transparent);
+  color: var(--primary);
+}
+.mcFoot {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.mcFootRow { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.mcBar { height: 4px; border-radius: 999px; overflow: hidden; display: flex; background: var(--hover); }
+.mcBar i { display: block; height: 100%; }
+.mcBarWin { background: var(--pos); }
+.mcBarLoss { background: var(--neg); }
+
+.toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  background: var(--ink);
+  color: var(--card);
+  padding: 11px 16px;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: 0.25s;
+  pointer-events: none;
+  z-index: 70;
+}
+.toastShow { opacity: 1; transform: none; }
+
+.actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: nowrap; }
+.holidayForm { margin-bottom: 14px; }
+.holidayName { min-width: 260px; }
+
+@media (max-width: 800px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .ycGrid { grid-template-columns: 1fr; }
+  .kpiValue { font-size: 20px; }
+  .card { padding: 14px; }
+}
