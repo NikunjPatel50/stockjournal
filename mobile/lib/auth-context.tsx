@@ -138,14 +138,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { error: "Set EXPO_PUBLIC_APP_API_URL in mobile/.env." };
     }
     const result = await signInWithGoogleOAuth();
-    if (!result.error) {
-      const next = await loadSessionFromStorage();
-      if (next) {
-        setSession(next);
-        setLoading(false);
-      }
+    if (result.error) return result;
+    const next = await loadSessionFromStorage();
+    if (next) {
+      setSession(next);
+      setLoading(false);
+      return {};
     }
-    return result;
+    return { error: "No session token returned from sign-in." };
   }, []);
 
   const signUp = useCallback(

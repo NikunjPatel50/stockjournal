@@ -5,7 +5,13 @@ import {
   getUserSettingsByUserId,
   updateUserSettingsById,
 } from "@/lib/db/user-settings";
-import type { MarketHoliday, PnlCategory, PnlTrade, PnlTrackerState } from "@/lib/pnl-tracker";
+import {
+  dedupePnlTrades,
+  type MarketHoliday,
+  type PnlCategory,
+  type PnlTrade,
+  type PnlTrackerState,
+} from "@/lib/pnl-tracker";
 
 const DISPLAY_KEY = "pnl_tracker";
 
@@ -78,7 +84,7 @@ function parseState(raw: unknown): PnlTrackerState {
         ];
       })
     : [];
-  return { holidays, trades };
+  return { holidays, trades: dedupePnlTrades(trades) };
 }
 
 export async function fetchCloudPnlTracker(): Promise<

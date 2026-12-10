@@ -47,21 +47,64 @@ export async function createSessionFromUrl(
   }
 
   if (params.error) {
+    const code = String(params.error);
+    if (code === "exchange_failed") {
+      return { error: "Could not complete Google sign-in. Try again or use email and password." };
+    }
     return {
       error:
         typeof params.error_description === "string"
           ? params.error_description
-          : String(params.error),
+          : code,
     };
   }
 
-  const accessToken = params.access_token;
+  const accessToken =
+    (typeof params.access_token === "string" && params.access_token) ||
+    (typeof params.token === "string" && params.token) ||
+    parseAccessTokenFromHash(url);
+
   if (typeof accessToken === "string" && accessToken.length > 0) {
     await saveSessionToken(accessToken);
     return {};
   }
 
+  if (typeof params.code === "string" && params.code.length > 0) {
+    return {
+      error:
+        "Sign-in was interrupted before the server could finish. Try again and wait for the page to complete.",
+    };
+  }
+
   return { error: "No session token returned from sign-in." };
+}
+
+function parseAccessTokenFromHash(url: string) {
+  const hashIndex = url.indexOf("#");
+  if (hashIndex === -1) return null;
+  const hash = url.slice(hashIndex + 1);
+  const hashParams = new URLSearchParams(hash);
+  return hashParams.get("access_token") || hashParams.get("token");
+}
+
+/** Deep links back into the app — not HTTPS OAuth callback handlers on the server. */
+export function isAppAuthReturnUrl(url: string) {
+  if (url.startsWith("intent://")) return true;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "swingtradinglog:") return true;
+    if (parsed.protocol === "exp:" || parsed.protocol === "exps:") {
+      return parsed.pathname.includes("/auth/callback");
+    }
+  } catch {
+    // Non-standard URLs are handled below.
+  }
+  return (
+    url.startsWith(MOBILE_AUTH_DEEP_LINK) ||
+    (url.includes("auth/callback") &&
+      !url.includes("/api/auth/callback/google") &&
+      !url.startsWith("http"))
+  );
 }
 
 export async function signInWithGoogleOAuth(): Promise<{ error?: string }> {
@@ -123,11 +166,7 @@ function openInAppGoogleSignIn(url: string): Promise<{ error?: string }> {
   });
 }
 
+/** @deprecated Prefer {@link isAppAuthReturnUrl} for WebView interception. */
 export function isGoogleCallbackUrl(url: string) {
-  return (
-    url.includes("/api/auth/callback") ||
-    url.includes("/api/auth/mobile-callback") ||
-    url.includes("/api/auth/app-return") ||
-    url.includes("auth/callback")
-  );
+  return isAppAuthReturnUrl(url);
 }

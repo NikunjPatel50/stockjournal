@@ -3,7 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "bash scripts/dev.sh",
+    "dev:next": "next dev",
+    "db:tunnel": "bash scripts/db-tunnel.sh",
+    "db:tunnel:start": "bash scripts/db-tunnel.sh start",
+    "db:tunnel:stop": "bash scripts/db-tunnel.sh stop",
+    "db:tunnel:status": "bash scripts/db-tunnel.sh status",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",

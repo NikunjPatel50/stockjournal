@@ -105,6 +105,19 @@ function tradeCountFromJournal(trades: unknown): number {
   return Array.isArray(trades) ? trades.length : 0;
 }
 
+/** Postgres may return timestamptz as Date objects — normalize for sorting and display. */
+function asIsoString(value: unknown): string | null {
+  if (value == null) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  return null;
+}
+
 function asCurrency(value: string): CurrencyCode {
   if (
     value === "USD" ||
@@ -184,17 +197,16 @@ export async function fetchAdminDashboardStats(): Promise<AdminDashboardStats> {
 
   for (const row of feedback) {
     categoryCounts[row.category] = (categoryCounts[row.category] ?? 0) + 1;
-    if (row.created_at >= weekStart) feedbackThisWeek += 1;
+    const createdAt = asIsoString(row.created_at);
+    if (createdAt && createdAt >= weekStart) feedbackThisWeek += 1;
   }
 
   let totalTradesSynced = 0;
   let activeSyncUsers7d = 0;
   for (const row of settings) {
     totalTradesSynced += tradeCountFromJournal(row.journal_trades);
-    if (
-      row.journal_trades_updated_at &&
-      row.journal_trades_updated_at >= weekAgo
-    ) {
+    const lastSync = asIsoString(row.journal_trades_updated_at);
+    if (lastSync && lastSync >= weekAgo) {
       activeSyncUsers7d += 1;
     }
   }
@@ -222,7 +234,7 @@ export async function fetchAdminFeedback(
     name: row.name,
     category: row.category as FeedbackCategory,
     message: row.message,
-    createdAt: row.created_at,
+    createdAt: asIsoString(row.created_at) ?? "",
   }));
 }
 
@@ -256,10 +268,10 @@ export async function fetchAdminUsers(): Promise<AdminUserRow[]> {
       currency: row.currency,
       tradeCount: tradeCountFromJournal(row.journal_trades),
       goalCount: goalCountByUser.get(row.user_id) ?? 0,
-      createdAt: row.created_at,
-      lastTradeSync: row.journal_trades_updated_at,
+      createdAt: asIsoString(row.created_at) ?? "",
+      lastTradeSync: asIsoString(row.journal_trades_updated_at),
       lastSeen: laterIso(
-        laterIso(row.last_seen_at, lastSeenFromDisplay(row.display)),
+        laterIso(asIsoString(row.last_seen_at), lastSeenFromDisplay(row.display)),
         auth?.lastSignInAt
       ),
     };

@@ -13,7 +13,7 @@ import { WebView } from "react-native-webview";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   createSessionFromUrl,
-  isGoogleCallbackUrl,
+  isAppAuthReturnUrl,
   setGoogleSignInHandler,
 } from "@/lib/google-auth";
 import { useTheme } from "@/lib/theme-context";
@@ -100,6 +100,7 @@ export function GoogleAuthSheet() {
   const insets = useSafeAreaInsets();
   const webRef = useRef<WebView>(null);
   const draftRef = useRef("");
+  const finishingRef = useRef(false);
   const [request, setRequest] = useState<Request | null>(null);
   const [draft, setDraft] = useState("");
   const [secure, setSecure] = useState(false);
@@ -113,14 +114,23 @@ export function GoogleAuthSheet() {
 
   useEffect(() => {
     if (!request) return;
+    finishingRef.current = false;
     setDraft("");
     draftRef.current = "";
     setSecure(false);
   }, [request]);
 
   function close(result: { error?: string }) {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
     request?.finish(result);
     setRequest(null);
+    finishingRef.current = false;
+  }
+
+  function finishFromReturnUrl(url: string) {
+    if (!url || finishingRef.current || !isAppAuthReturnUrl(url)) return;
+    void createSessionFromUrl(url).then(close);
   }
 
   function pushDraft(text: string) {
@@ -160,6 +170,8 @@ export function GoogleAuthSheet() {
             ref={webRef}
             source={{ uri: request.url }}
             style={styles.web}
+            sharedCookiesEnabled
+            thirdPartyCookiesEnabled
             setSupportMultipleWindows={false}
             hideKeyboardAccessoryView={false}
             keyboardDisplayRequiresUserAction={false}
@@ -185,10 +197,12 @@ export function GoogleAuthSheet() {
                 // Ignore page messages that are not the keyboard bridge.
               }
             }}
+            onNavigationStateChange={(navState) => {
+              finishFromReturnUrl(navState.url);
+            }}
             onShouldStartLoadWithRequest={(event) => {
-              const url = event.url;
-              if (url.startsWith("swingtradinglog://") || url.startsWith("intent://") || isGoogleCallbackUrl(url)) {
-                void createSessionFromUrl(url).then(close);
+              if (isAppAuthReturnUrl(event.url)) {
+                finishFromReturnUrl(event.url);
                 return false;
               }
               return true;

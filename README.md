@@ -6,10 +6,20 @@ Modern trading journal dashboard built with Next.js, Tailwind CSS, shadcn/ui, Lu
 
 ```bash
 npm install
+cp .env.example .env.local   # set DATABASE_URL, BETTER_AUTH_SECRET, etc.
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+### Local database (VPS tunnel)
+
+Auth and app data use Postgres on the production VPS. For local dev, point `DATABASE_URL` at `127.0.0.1:15432` (see `.env.example`) and either:
+
+- **`npm run dev`** — checks Postgres and starts an SSH tunnel automatically when needed, or
+- **`npm run db:tunnel:start`** — tunnel only (then `npm run dev:next` if you prefer plain Next.js).
+
+Tunnel settings: `DEV_DB_TUNNEL_HOST` (default `root@195.35.7.208`), `DEV_DB_TUNNEL_AUTO=0` to disable auto-start. Requires `pg_isready` and SSH access to the VPS.
 
 ## Features
 

@@ -132,10 +132,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 0,
-    alignItems: "center",
+    alignItems: "stretch",
   },
   column: {
     width: "100%",
+    alignSelf: "stretch",
   },
   columnWide: {
     maxWidth: 760,

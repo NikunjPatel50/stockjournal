@@ -1,4 +1,5 @@
 import type { PnlEntry } from "@/lib/account-data";
+import { tradeDeployedCapital } from "@/lib/pnl-tracker";
 
 export const EQUITY_STARTING_CAPITAL = 100_000;
 
@@ -81,7 +82,10 @@ export function tradeResultLabel(pnl: number) {
 export function sumCapitalDeployed(entries: PnlEntry[], category: "all" | "options" | "equity" = "all") {
   return entries
     .filter((entry) => category === "all" || entry.category === category)
-    .reduce((total, entry) => total + (entry.capital != null && entry.capital > 0 ? entry.capital : 0), 0);
+    .reduce((total, entry) => {
+      const capital = tradeDeployedCapital(entry);
+      return capital != null && capital > 0 ? total + capital : total;
+    }, 0);
 }
 
 export function formatDayPnlShare(tradePnl: number, dayTotal: number) {
@@ -96,8 +100,9 @@ export function tradeReturnDisplay(entry: PnlEntry, ledger: Map<string, EquityTr
     const row = ledger.get(entry.id);
     return row ? formatSignedPercent(row.tradeReturnPct) : "–";
   }
-  if (entry.capital != null && entry.capital > 0) {
-    return formatSignedPercent((entry.pnl / entry.capital) * 100);
+  const deployed = tradeDeployedCapital(entry);
+  if (deployed != null && deployed > 0) {
+    return formatSignedPercent((entry.pnl / deployed) * 100);
   }
   return "–";
 }

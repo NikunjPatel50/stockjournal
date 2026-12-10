@@ -10,6 +10,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { PillSegment } from "@/components/ui/pill-segment";
 import {
   Table,
   TableBody,
@@ -20,90 +21,52 @@ import {
 } from "@/components/ui/table";
 import { formatMoney } from "@/lib/analytics";
 import {
+  overnightRiskTone,
   type OvernightExposureRow,
   type OvernightRiskSummary,
 } from "@/lib/overnight-risk";
 import type { CurrencyCode } from "@/lib/settings";
 import { DEFAULT_CURRENCY } from "@/lib/settings";
-import { PillSegment } from "@/components/ui/pill-segment";
 import { cn, NUMERIC_CLASS } from "@/lib/utils";
 
 const SLICE_COLORS = [
-  "#059669",
-  "#2563eb",
-  "#d97706",
-  "#dc2626",
-  "#7c3aed",
-  "#0891b2",
-  "#db2777",
-  "#4f46e5",
-  "#ea580c",
-  "#0d9488",
+  "#10b981",
+  "#3b82f6",
+  "#f59e0b",
+  "#ef4444",
+  "#8b5cf6",
+  "#06b6d4",
+  "#ec4899",
+  "#6366f1",
+  "#f97316",
+  "#14b8a6",
 ];
 
-const legendHeadClass =
-  "h-8 bg-muted/40 px-2.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground sm:px-3";
-const legendHeadFirst = cn(legendHeadClass, "pl-3 sm:pl-4");
-const legendHeadNumeric = cn(legendHeadClass, "text-right");
-const legendHeadLast = cn(legendHeadNumeric, "pr-3 sm:pr-4");
-const legendCellClass = "px-2.5 py-2 text-[11px] sm:px-3 sm:text-xs";
-const legendCellFirst = cn(legendCellClass, "pl-3 sm:pl-4");
-const legendCellNumeric = cn(legendCellClass, "text-right whitespace-nowrap", NUMERIC_CLASS);
-const legendCellLast = cn(legendCellClass, "pr-3 sm:pr-4");
+type ExposureView = "chart" | "table";
 
-type PieShareLabelProps = {
-  cx?: number;
-  cy?: number;
-  midAngle?: number;
-  innerRadius?: number;
-  outerRadius?: number;
-  payload?: { share?: number };
-  percent?: number;
+type RowWithShare = OvernightExposureRow & {
+  id: string;
+  share: number;
+  color: string;
 };
 
-function renderPieShareLabel({
-  cx = 0,
-  cy = 0,
-  midAngle = 0,
-  innerRadius = 0,
-  outerRadius = 0,
-  payload,
-  percent = 0,
-}: PieShareLabelProps) {
-  const share = payload?.share ?? percent * 100;
-  if (share < 3) return null;
+const TONE_DOT_CLASS = {
+  safe: "bg-emerald-500",
+  warn: "bg-amber-500",
+  danger: "bg-rose-500",
+} as const;
 
-  const radians = (Math.PI / 180) * -midAngle;
-  const radius = innerRadius + (outerRadius - innerRadius) * 0.55;
-  const x = cx + radius * Math.cos(radians);
-  const y = cy + radius * Math.sin(radians);
-
-  return (
-    <text
-      x={x}
-      y={y}
-      fill="#ffffff"
-      textAnchor="middle"
-      dominantBaseline="central"
-      className="pointer-events-none text-[11px] font-semibold"
-      stroke="rgba(15,23,42,0.45)"
-      strokeWidth={2.5}
-      paintOrder="stroke"
-    >
-      {`${Math.round(share)}%`}
-    </text>
-  );
-}
-
-type ExposureView = "table" | "chart";
-
-type RowWithShare = OvernightExposureRow & { share: number };
+const TONE_TEXT_CLASS = {
+  safe: "text-emerald-600 dark:text-emerald-400",
+  warn: "text-amber-600 dark:text-amber-400",
+  danger: "text-rose-600 dark:text-rose-400",
+} as const;
 
 const headClass =
-  "h-9 bg-muted/30 px-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground";
+  "h-9 bg-muted/40 px-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground";
 const numericHeadClass = cn(headClass, "text-right");
 const cellClass = "px-3 py-2.5 text-xs";
-const numericCellClass = cn(cellClass, "text-right", NUMERIC_CLASS);
+const numericCellClass = cn(cellClass, "text-right whitespace-nowrap", NUMERIC_CLASS);
 
 function gapLabel(kind: OvernightRiskSummary["marketGapKind"]) {
   if (kind === "weekend") return "weekend";
@@ -111,18 +74,62 @@ function gapLabel(kind: OvernightRiskSummary["marketGapKind"]) {
   return "overnight";
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function formatShare(share: number) {
+  if (share > 0 && share < 1) return "<1%";
+  return `${Math.round(share)}%`;
+}
+
+function formatQtyPrice(quantity: number, price: number) {
+  return `${quantity.toLocaleString()} × ${price.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function MetricCell({
+  label,
+  value,
+  subtext,
+  dotClassName,
+  valueClassName,
+}: {
+  label: string;
+  value: string;
+  subtext?: string;
+  dotClassName?: string;
+  valueClassName?: string;
+}) {
   return (
-    <div className="min-w-0 text-center">
-      <p className="truncate text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+    <div className="min-w-0 bg-card px-3.5 py-2.5">
+      <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
         {label}
       </p>
-      <p
-        className={cn("mt-0.5 truncate text-sm font-semibold", NUMERIC_CLASS)}
-        title={value}
-      >
-        {value}
-      </p>
+      <div className="mt-1 flex items-center gap-1.5">
+        {dotClassName ? (
+          <span
+            className={cn("size-2 shrink-0 rounded-full", dotClassName)}
+            aria-hidden
+          />
+        ) : null}
+        <p
+          className={cn(
+            "truncate text-sm font-semibold text-foreground sm:text-[15px]",
+            NUMERIC_CLASS,
+            valueClassName
+          )}
+          title={value}
+        >
+          {value}
+        </p>
+      </div>
+      {subtext ? (
+        <p
+          className={cn("mt-0.5 truncate text-[11px] text-muted-foreground", NUMERIC_CLASS)}
+          title={subtext}
+        >
+          {subtext}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -130,7 +137,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 function GapChip({ kind }: { kind: OvernightExposureRow["gapRisk"] }) {
   if (kind === "overnight") return null;
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-muted/30 px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 text-[10px] font-medium text-foreground">
       <span
         className={cn(
           "size-1.5 shrink-0 rounded-full",
@@ -144,8 +151,8 @@ function GapChip({ kind }: { kind: OvernightExposureRow["gapRisk"] }) {
 }
 
 const EXPOSURE_VIEW_OPTIONS = [
-  { value: "table" as const, label: "Table", icon: Table2 },
   { value: "chart" as const, label: "Chart", icon: PieChartIcon },
+  { value: "table" as const, label: "Table", icon: Table2 },
 ];
 
 function ExposureViewToggle({
@@ -161,6 +168,7 @@ function ExposureViewToggle({
       aria-label="Overnight exposure view"
       value={value}
       onValueChange={onChange}
+      compact
       options={EXPOSURE_VIEW_OPTIONS.map(({ value: optionValue, label, icon: Icon }) => ({
         value: optionValue,
         label: (
@@ -170,7 +178,7 @@ function ExposureViewToggle({
               strokeWidth={value === optionValue ? 2.25 : 2}
               aria-hidden
             />
-            <span className="hidden min-[420px]:inline">{label}</span>
+            <span>{label}</span>
           </>
         ),
       }))}
@@ -180,122 +188,83 @@ function ExposureViewToggle({
 
 function ExposureTable({
   rows,
+  totalExposed,
   currency,
 }: {
   rows: RowWithShare[];
+  totalExposed: number;
   currency: CurrencyCode;
 }) {
   return (
-    <div className="overflow-x-auto border-t border-border/60">
-      <Table>
-        <TableHeader>
-          <TableRow className="border-border/60 hover:bg-transparent">
-            <TableHead className={headClass}>Symbol</TableHead>
-            <TableHead className={numericHeadClass}>Position</TableHead>
-            <TableHead className={numericHeadClass}>Notional</TableHead>
-            <TableHead className={cn(numericHeadClass, "w-[7rem]")}>
-              Share
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row, index) => (
-            <TableRow
-              key={`${row.tradeId}-${index}`}
-              className="border-border/60"
-            >
-              <TableCell className={cellClass}>
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-foreground">
-                    {row.ticker}
-                  </span>
-                  <GapChip kind={row.gapRisk} />
-                </span>
-              </TableCell>
-              <TableCell
-                className={cn(numericCellClass, "text-muted-foreground")}
-              >
-                {row.quantity} × {row.priceUsed.toFixed(2)}
-              </TableCell>
-              <TableCell className={cn(numericCellClass, "font-semibold")}>
-                {formatMoney(row.notionalAtRisk, false, currency)}
-              </TableCell>
-              <TableCell className={cn(cellClass, "text-right align-middle")}>
-                <span className={cn("text-muted-foreground", NUMERIC_CLASS)}>
-                  {row.share.toFixed(0)}%
-                </span>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  );
-}
-
-function ExposureLegendPanel({
-  rows,
-  currency,
-  className,
-}: {
-  rows: RowWithShare[];
-  currency: CurrencyCode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "min-w-0 flex-1 overflow-hidden rounded-lg border-2 border-border/70 bg-muted/15",
-        className
-      )}
-    >
+    <div className="overflow-hidden rounded-lg border border-border/80 bg-muted/10">
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow className="border-border/50 hover:bg-transparent">
-              <TableHead className={legendHeadFirst}>Symbol</TableHead>
-              <TableHead className={legendHeadNumeric}>Position</TableHead>
-              <TableHead className={legendHeadNumeric}>Notional</TableHead>
-              <TableHead className={legendHeadLast}>Share</TableHead>
+            <TableRow className="border-border/70 hover:bg-transparent">
+              <TableHead className={headClass}>Symbol</TableHead>
+              <TableHead className={numericHeadClass}>Position</TableHead>
+              <TableHead className={numericHeadClass}>Notional</TableHead>
+              <TableHead className={cn(numericHeadClass, "w-[7.5rem]")}>
+                Share
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((row, index) => (
-              <TableRow
-                key={`${row.tradeId}-${index}`}
-                className="border-border/40"
-              >
-                <TableCell className={legendCellFirst}>
-                  <span className="flex items-center gap-2">
+            {rows.map((row) => (
+              <TableRow key={row.id} className="border-border/50">
+                <TableCell className={cellClass}>
+                  <span className="flex flex-wrap items-center gap-2">
                     <span
                       className="size-2 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor:
-                          SLICE_COLORS[index % SLICE_COLORS.length],
-                      }}
+                      style={{ backgroundColor: row.color }}
                       aria-hidden
                     />
-                    <span className="flex min-w-0 items-center gap-1 font-semibold text-foreground">
+                    <span className="font-semibold text-foreground">
                       {row.ticker}
-                      <GapChip kind={row.gapRisk} />
                     </span>
+                    <GapChip kind={row.gapRisk} />
                   </span>
                 </TableCell>
                 <TableCell
-                  className={cn(legendCellNumeric, "text-muted-foreground")}
+                  className={cn(numericCellClass, "text-muted-foreground")}
                 >
-                  {row.quantity} × {row.priceUsed.toFixed(2)}
+                  {formatQtyPrice(row.quantity, row.priceUsed)}
                 </TableCell>
-                <TableCell className={cn(legendCellNumeric, "font-semibold")}>
+                <TableCell className={cn(numericCellClass, "font-semibold")}>
                   {formatMoney(row.notionalAtRisk, false, currency)}
                 </TableCell>
-                <TableCell className={cn(legendCellLast, "text-right")}>
-                  <span className={cn("text-muted-foreground", NUMERIC_CLASS)}>
-                    {row.share.toFixed(0)}%
-                  </span>
+                <TableCell className={cn(cellClass, "text-right align-middle")}>
+                  <div className="flex items-center justify-end gap-2">
+                    <div className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-muted sm:block">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.max(row.share, 3)}%`,
+                          backgroundColor: row.color,
+                        }}
+                      />
+                    </div>
+                    <span className={cn("w-9 text-right text-muted-foreground", NUMERIC_CLASS)}>
+                      {formatShare(row.share)}
+                    </span>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
+            <TableRow className="border-t border-border/70 bg-muted/30 hover:bg-muted/30">
+              <TableCell
+                colSpan={2}
+                className="px-3 py-2 text-[11px] font-medium text-muted-foreground"
+              >
+                Total ({rows.length} {rows.length === 1 ? "position" : "positions"})
+              </TableCell>
+              <TableCell className={cn(numericCellClass, "py-2 font-semibold text-foreground")}>
+                {formatMoney(totalExposed, false, currency)}
+              </TableCell>
+              <TableCell className={cn(numericCellClass, "py-2 text-muted-foreground")}>
+                100%
+              </TableCell>
+            </TableRow>
           </TableBody>
         </Table>
       </div>
@@ -303,38 +272,40 @@ function ExposureLegendPanel({
   );
 }
 
-function ExposurePieChart({
+function ExposureChartPanel({
   rows,
+  totalExposed,
   currency,
 }: {
   rows: RowWithShare[];
+  totalExposed: number;
   currency: CurrencyCode;
 }) {
+  const [activeId, setActiveId] = useState<string | null>(null);
+
   const chartData = useMemo(() => {
     const tickerCounts = new Map<string, number>();
     for (const row of rows) {
       tickerCounts.set(row.ticker, (tickerCounts.get(row.ticker) ?? 0) + 1);
     }
-    const tickerSeen = new Map<string, number>();
 
-    return rows.map((row, index) => {
+    return rows.map((row) => {
       const count = tickerCounts.get(row.ticker) ?? 1;
-      const seen = (tickerSeen.get(row.ticker) ?? 0) + 1;
-      tickerSeen.set(row.ticker, seen);
       const name =
         count > 1
           ? `${row.ticker} · ${row.quantity} @ ${row.priceUsed.toFixed(2)}`
           : row.ticker;
 
       return {
-        id: `${row.tradeId}-${index}`,
+        id: row.id,
         name,
+        ticker: row.ticker,
         value: row.notionalAtRisk,
         share: row.share,
         quantity: row.quantity,
         priceUsed: row.priceUsed,
         gapRisk: row.gapRisk,
-        fill: SLICE_COLORS[index % SLICE_COLORS.length],
+        fill: row.color,
       };
     });
   }, [rows]);
@@ -347,13 +318,18 @@ function ExposurePieChart({
     return config;
   }, [chartData]);
 
+  const activeRow = useMemo(
+    () => (activeId ? rows.find((row) => row.id === activeId) ?? null : null),
+    [activeId, rows]
+  );
+
   return (
-    <div className="flex min-h-[240px] flex-1 flex-col border-t border-border/60 pt-3 sm:flex-row sm:items-start sm:gap-4">
-      <div className="mx-auto flex min-h-[200px] w-full max-w-[240px] shrink-0 items-center justify-center sm:mx-0 sm:w-[40%] sm:max-w-[240px]">
+    <div className="grid grid-cols-1 items-center gap-4 pt-1 sm:grid-cols-[190px_minmax(0,1fr)] sm:gap-5">
+      <div className="relative mx-auto aspect-square w-full max-w-[190px] shrink-0">
         <ChartContainer
           config={chartConfig}
-          initialDimension={{ width: 240, height: 240 }}
-          className="aspect-square h-full w-full min-h-[200px] max-h-[240px] max-w-[240px]"
+          initialDimension={{ width: 190, height: 190 }}
+          className="aspect-square h-full w-full"
         >
           <PieChart>
             <ChartTooltip
@@ -375,16 +351,17 @@ function ExposurePieChart({
                     return (
                       <div className="space-y-1 text-xs">
                         <div className="font-semibold">{row.name}</div>
-                        <div>
-                          Position: {row.quantity} × {row.priceUsed?.toFixed(2)}
+                        <div className="text-muted-foreground">
+                          {formatQtyPrice(row.quantity ?? 0, row.priceUsed ?? 0)}
                         </div>
-                        <div>
-                          Notional:{" "}
-                          {formatMoney(row.value ?? 0, false, currency)}
+                        <div className={NUMERIC_CLASS}>
+                          {formatMoney(row.value ?? 0, false, currency)} ·{" "}
+                          {formatShare(row.share ?? 0)}
                         </div>
-                        <div>Share: {row.share?.toFixed(0)}%</div>
                         {row.gapRisk && row.gapRisk !== "overnight" ? (
-                          <div className="capitalize">{row.gapRisk} gap</div>
+                          <div className="capitalize text-muted-foreground">
+                            {row.gapRisk} gap
+                          </div>
                         ) : null}
                       </div>
                     );
@@ -396,23 +373,152 @@ function ExposurePieChart({
               data={chartData}
               dataKey="value"
               nameKey="name"
-              innerRadius="52%"
-              outerRadius="86%"
-              strokeWidth={2}
-              paddingAngle={chartData.length > 1 ? 2 : 0}
+              innerRadius="65%"
+              outerRadius="89%"
+              stroke="none"
+              paddingAngle={chartData.length > 1 ? 3 : 0}
+              cornerRadius={chartData.length > 1 ? 4 : 0}
               isAnimationActive={false}
-              label={renderPieShareLabel}
-              labelLine={false}
+              onMouseLeave={() => setActiveId(null)}
             >
-              {chartData.map((entry) => (
-                <Cell key={entry.id} fill={entry.fill} />
-              ))}
+              {chartData.map((entry) => {
+                const isDimmed = activeId !== null && activeId !== entry.id;
+                return (
+                  <Cell
+                    key={entry.id}
+                    fill={entry.fill}
+                    opacity={isDimmed ? 0.35 : 1}
+                    className="cursor-pointer transition-opacity duration-150"
+                    onMouseEnter={() => setActiveId(entry.id)}
+                  />
+                );
+              })}
             </Pie>
           </PieChart>
         </ChartContainer>
+
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+          {activeRow ? (
+            <>
+              <span className="flex max-w-full items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <span
+                  className="size-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: activeRow.color }}
+                  aria-hidden
+                />
+                <span className="truncate">{activeRow.ticker}</span>
+              </span>
+              <span
+                className={cn(
+                  "mt-0.5 max-w-full truncate text-sm font-semibold text-foreground",
+                  NUMERIC_CLASS
+                )}
+              >
+                {formatMoney(activeRow.notionalAtRisk, false, currency)}
+              </span>
+              <span
+                className={cn(
+                  "mt-0.5 text-[11px] text-muted-foreground",
+                  NUMERIC_CLASS
+                )}
+              >
+                {formatShare(activeRow.share)} share
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Total
+              </span>
+              <span
+                className={cn(
+                  "mt-0.5 max-w-full truncate text-sm font-semibold text-foreground",
+                  NUMERIC_CLASS
+                )}
+              >
+                {formatMoney(totalExposed, false, currency)}
+              </span>
+              <span className="mt-0.5 text-[11px] text-muted-foreground">
+                {rows.length} {rows.length === 1 ? "position" : "positions"}
+              </span>
+            </>
+          )}
+        </div>
       </div>
 
-      <ExposureLegendPanel rows={rows} currency={currency} className="w-full" />
+      <div className="min-w-0">
+        <div className="mb-1.5 flex items-center justify-between px-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <span>Position breakdown</span>
+          <span>Notional · Share</span>
+        </div>
+        <div className="max-h-[216px] divide-y divide-border/50 overflow-y-auto rounded-lg border border-border/80 bg-muted/10">
+          {rows.map((row) => {
+            const isActive = activeId === row.id;
+            return (
+              <div
+                key={row.id}
+                onMouseEnter={() => setActiveId(row.id)}
+                onMouseLeave={() => setActiveId(null)}
+                className={cn(
+                  "px-3 py-2.5 transition-colors",
+                  isActive ? "bg-muted/45" : "hover:bg-muted/30"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="size-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: row.color }}
+                      aria-hidden
+                    />
+                    <span className="truncate text-xs font-semibold text-foreground">
+                      {row.ticker}
+                    </span>
+                    <GapChip kind={row.gapRisk} />
+                  </div>
+                  <div className="flex shrink-0 items-baseline gap-2">
+                    <span
+                      className={cn(
+                        "text-xs font-semibold text-foreground",
+                        NUMERIC_CLASS
+                      )}
+                    >
+                      {formatMoney(row.notionalAtRisk, false, currency)}
+                    </span>
+                    <span
+                      className={cn(
+                        "min-w-[2.5rem] text-right text-[11px] font-medium text-muted-foreground",
+                        NUMERIC_CLASS
+                      )}
+                    >
+                      {formatShare(row.share)}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-1.5 flex items-center gap-3">
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px] text-muted-foreground",
+                      NUMERIC_CLASS
+                    )}
+                  >
+                    {formatQtyPrice(row.quantity, row.priceUsed)}
+                  </span>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted/80">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-300"
+                      style={{
+                        width: `${Math.max(row.share, 2)}%`,
+                        backgroundColor: row.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -429,24 +535,22 @@ export function OvernightRiskCard({
   const [view, setView] = useState<ExposureView>("chart");
   const hasEquity = summary.accountEquity > 0;
   const gap = gapLabel(summary.marketGapKind);
-  const largest = summary.rows[0] ?? null;
-  const smallest = summary.rows[summary.rows.length - 1] ?? null;
+  const tone = overnightRiskTone(summary.exposedPct);
 
-  const formatPositionShare = (row: OvernightExposureRow | null) =>
-    row && summary.totalExposed > 0
-      ? `${row.ticker} · ${((row.notionalAtRisk / summary.totalExposed) * 100).toFixed(0)}%`
-      : "—";
-
-  const rowsWithShare = useMemo(
+  const rowsWithShare = useMemo<RowWithShare[]>(
     () =>
-      summary.rows.map((row) => ({
+      summary.rows.map((row, index) => ({
         ...row,
+        id: `${row.tradeId}-${index}`,
         share: summary.totalExposed
           ? (row.notionalAtRisk / summary.totalExposed) * 100
           : 0,
+        color: SLICE_COLORS[index % SLICE_COLORS.length],
       })),
     [summary.rows, summary.totalExposed]
   );
+
+  const largest = rowsWithShare[0] ?? null;
 
   if (summary.rows.length === 0) {
     return (
@@ -468,38 +572,61 @@ export function OvernightRiskCard({
       title="Overnight exposure"
       subtitle={`Open positions carried through the next ${gap} gap`}
       action={<ExposureViewToggle value={view} onChange={setView} />}
+      actionClassName="w-auto self-start sm:self-auto"
       className={className}
-      bodyClassName={cn(
-        "flex flex-col gap-4 p-4 sm:p-5",
-        view === "chart" && "sm:min-h-[360px]"
-      )}
+      bodyClassName="flex flex-col gap-4 p-4 sm:p-5"
     >
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border/80 bg-border/70 sm:grid-cols-4">
+        <MetricCell
+          label="Total exposure"
+          value={formatMoney(summary.totalExposed, false, currency)}
+          subtext={`${summary.rows.length} ${summary.rows.length === 1 ? "position" : "positions"}`}
+        />
+        <MetricCell
+          label="% of equity"
+          value={hasEquity ? `${summary.exposedPct.toFixed(0)}%` : "—"}
+          subtext={
+            hasEquity
+              ? tone === "danger"
+                ? "High exposure"
+                : tone === "warn"
+                  ? "Moderate"
+                  : "Conservative"
+              : "Set equity"
+          }
+          dotClassName={hasEquity ? TONE_DOT_CLASS[tone] : undefined}
+          valueClassName={hasEquity ? TONE_TEXT_CLASS[tone] : undefined}
+        />
+        <MetricCell
           label="Account equity"
           value={
             hasEquity
               ? formatMoney(summary.accountEquity, false, currency)
               : "Not set"
           }
+          subtext="Capital base"
         />
-        <Stat label="Open positions" value={String(summary.rows.length)} />
-        <Stat
-          label="Largest position"
-          value={formatPositionShare(largest)}
-        />
-        <Stat
-          label="Smallest position"
-          value={formatPositionShare(smallest)}
+        <MetricCell
+          label="Top holding"
+          value={largest ? largest.ticker : "—"}
+          subtext={
+            largest ? `${formatShare(largest.share)} of exposure` : undefined
+          }
         />
       </div>
 
       {view === "table" ? (
-        <ExposureTable rows={rowsWithShare} currency={currency} />
+        <ExposureTable
+          rows={rowsWithShare}
+          totalExposed={summary.totalExposed}
+          currency={currency}
+        />
       ) : (
-        <div className="flex flex-1 flex-col">
-          <ExposurePieChart rows={rowsWithShare} currency={currency} />
-        </div>
+        <ExposureChartPanel
+          rows={rowsWithShare}
+          totalExposed={summary.totalExposed}
+          currency={currency}
+        />
       )}
     </DataPanel>
   );

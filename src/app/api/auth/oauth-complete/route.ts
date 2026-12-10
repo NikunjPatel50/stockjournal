@@ -59,11 +59,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(verifyUrl);
   }
 
-  if (fromApp && session.session?.token) {
-    return mobileAppSessionResponse({
-      access_token: session.session.token,
-      refresh_token: session.session.token,
-    });
+  if (fromApp) {
+    const token = session.session?.token;
+    if (token) {
+      return mobileAppSessionResponse({
+        access_token: token,
+        refresh_token: token,
+      });
+    }
+    return mobileAppErrorResponse("exchange_failed");
   }
 
   const authNext =

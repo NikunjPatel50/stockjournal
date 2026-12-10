@@ -1230,6 +1230,7 @@
       minmax(120px, 0.45fr)
       minmax(84px, 1fr)
       minmax(84px, 1fr)
+      minmax(84px, 1fr)
       auto;
     align-items: start;
     column-gap: 10px;

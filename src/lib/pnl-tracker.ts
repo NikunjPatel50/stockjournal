@@ -199,6 +199,71 @@ export function pnlStorageKey(userId: string) {
   return `pnl-tracker-app-v2:${userId}`;
 }
 
+function sameTradeFields(left: PnlTrade, right: PnlTrade) {
+  return (
+    left.date === right.date &&
+    left.category === right.category &&
+    left.instrument === right.instrument &&
+    left.pnl === right.pnl &&
+    left.note === right.note &&
+    left.capital === right.capital &&
+    left.quantity === right.quantity &&
+    left.entryPrice === right.entryPrice &&
+    left.exitPrice === right.exitPrice &&
+    left.exitDate === right.exitDate
+  );
+}
+
+/**
+ * Ensures every PnlTrade in the list has a unique `id`.
+ * Collapses exact duplicates and prefers the closed leg when an open/closed
+ * snapshot pair shares the same id; disambiguates any remaining collisions.
+ */
+export function dedupePnlTrades(trades: PnlTrade[]): PnlTrade[] {
+  const byId = new Map<string, PnlTrade>();
+  const extras: PnlTrade[] = [];
+
+  for (const trade of trades) {
+    const existing = byId.get(trade.id);
+    if (!existing) {
+      byId.set(trade.id, trade);
+      continue;
+    }
+    if (sameTradeFields(existing, trade)) continue;
+
+    const sameInstrumentDay =
+      existing.date === trade.date &&
+      existing.category === trade.category &&
+      existing.instrument === trade.instrument;
+    if (sameInstrumentDay) {
+      const existingOpen = isPnlTradeOpen(existing);
+      const nextOpen = isPnlTradeOpen(trade);
+      if (existingOpen !== nextOpen) {
+        if (!nextOpen) byId.set(trade.id, trade);
+        continue;
+      }
+    }
+
+    extras.push(trade);
+  }
+
+  if (extras.length === 0) return [...byId.values()];
+
+  const result = [...byId.values()];
+  const usedIds = new Set(byId.keys());
+  for (const trade of extras) {
+    let suffix = 2;
+    let candidate = `${trade.id}-${suffix}`;
+    while (usedIds.has(candidate)) {
+      suffix += 1;
+      candidate = `${trade.id}-${suffix}`;
+    }
+    usedIds.add(candidate);
+    result.push({ ...trade, id: candidate });
+  }
+  return result;
+}
+
 export function loadPnlTrackerState(userId: string): PnlTrackerState {
   if (typeof window === "undefined") return defaultPnlTrackerState();
   try {
@@ -206,7 +271,7 @@ export function loadPnlTrackerState(userId: string): PnlTrackerState {
     if (!raw) return defaultPnlTrackerState();
     return {
       holidays: ensureDefaultHolidays(Array.isArray(raw.holidays) ? raw.holidays : []),
-      trades: Array.isArray(raw.trades) ? raw.trades : [],
+      trades: dedupePnlTrades(Array.isArray(raw.trades) ? raw.trades : []),
     };
   } catch {
     return defaultPnlTrackerState();
@@ -262,6 +327,27 @@ export function tradingDaysOf(year: number, holidays: MarketHoliday[]) {
 
 export function tradesOn(trades: PnlTrade[], date: string) {
   return trades.filter((trade) => trade.date === date);
+}
+
+/** Still-open legs entered on or before `asOfDate`. */
+export function openTradesAsOf(trades: PnlTrade[], asOfDate: string) {
+  return trades.filter(
+    (trade) => isPnlTradeOpen(trade) && trade.date <= asOfDate
+  );
+}
+
+/** Closed legs booked on `date` (exit day; falls back to entry day when `exitDate` is missing). */
+export function closedTradesOn(trades: PnlTrade[], date: string) {
+  return trades.filter((trade) => {
+    if (!isPnlTradeClosed(trade)) return false;
+    if (trade.exitDate) return trade.exitDate === date;
+    return trade.date === date;
+  });
+}
+
+/** Whether the day view has open carry-forward and/or closed P&L for this date. */
+export function dayViewTradeCount(trades: PnlTrade[], date: string) {
+  return openTradesAsOf(trades, date).length + closedTradesOn(trades, date).length;
 }
 
 export function tradesIn(trades: PnlTrade[], dates: string[]) {

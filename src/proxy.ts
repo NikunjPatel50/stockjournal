@@ -1,5 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
+import {
+  devDatabaseUnreachableHtml,
+  isDatabaseConnectionError,
+} from "@/lib/db-connectivity";
 import { isPublicPath } from "@/lib/public-paths";
 import { publicRequestOrigin } from "@/lib/dev-auth-origin";
 
@@ -9,9 +13,23 @@ function withNoIndex(response: NextResponse) {
 }
 
 export async function proxy(request: NextRequest) {
-  const session = await auth.api.getSession({
-    headers: request.headers,
-  });
+  let session;
+  try {
+    session = await auth.api.getSession({
+      headers: request.headers,
+    });
+  } catch (error) {
+    if (
+      process.env.NODE_ENV === "development" &&
+      isDatabaseConnectionError(error)
+    ) {
+      return new NextResponse(devDatabaseUnreachableHtml(), {
+        status: 503,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+    throw error;
+  }
   const user = session?.user ?? null;
 
   const { pathname } = request.nextUrl;

@@ -34,6 +34,7 @@ import { APP_PAGE_SHELL_CLASS } from "@/lib/app-shell";
 import {
   addDays,
   currentTrackerYear,
+  dedupePnlTrades,
   ensureDefaultHolidays,
   formatInr,
   loadPnlTrackerState,
@@ -52,8 +53,6 @@ import {
   pnlTradeHoldDays,
   formatSignedPercent,
   deployedCapitalFromLegs,
-  isPnlTradeClosed,
-  isPnlTradeOpen,
   pnlFromLegs,
   roundMoney,
   sumCapitalDeployed,
@@ -66,6 +65,10 @@ import {
   tradeReturnDisplay,
   tradesIn,
   tradesOn,
+  openTradesAsOf,
+  closedTradesOn,
+  dayViewTradeCount,
+  isPnlTradeOpen,
   tradingDaysOf,
   tradingDaysOpenCount,
   type MarketHoliday,
@@ -116,7 +119,19 @@ function chartYAxisTicks(maxPos: number, maxNeg: number) {
 }
 
 function tradeSignature(trade: PnlTrade) {
-  return `${trade.date}|${trade.category}|${trade.instrument}|${trade.pnl}`;
+  return [
+    trade.id,
+    trade.date,
+    trade.category,
+    trade.instrument,
+    trade.pnl,
+    trade.capital ?? "",
+    trade.quantity ?? "",
+    trade.entryPrice ?? "",
+    trade.exitPrice ?? "",
+    trade.exitDate ?? "",
+    trade.note,
+  ].join("|");
 }
 
 function pnlSignature(state: PnlTrackerState) {
@@ -126,16 +141,26 @@ function pnlSignature(state: PnlTrackerState) {
 }
 
 function mergePnlTracker(local: PnlTrackerState, cloud: PnlTrackerState): PnlTrackerState {
-  const trades = new Map<string, PnlTrade>();
-  for (const trade of [...cloud.trades, ...local.trades]) {
-    trades.set(tradeSignature(trade), trade);
+  const byId = new Map<string, PnlTrade>();
+  for (const trade of dedupePnlTrades(cloud.trades)) {
+    byId.set(trade.id, trade);
+  }
+  for (const trade of dedupePnlTrades(local.trades)) {
+    const existing = byId.get(trade.id);
+    if (!existing) {
+      byId.set(trade.id, trade);
+      continue;
+    }
+    if (isPnlTradeOpen(existing) && !isPnlTradeOpen(trade)) {
+      byId.set(trade.id, trade);
+    }
   }
   const holidays = new Map<string, MarketHoliday>();
   for (const holiday of [...cloud.holidays, ...local.holidays]) {
     holidays.set(holiday.date, holiday);
   }
   return {
-    trades: [...trades.values()],
+    trades: dedupePnlTrades([...byId.values()]),
     holidays: ensureDefaultHolidays([...holidays.values()]),
   };
 }
@@ -200,7 +225,7 @@ function parseLivePnlState(display: unknown): PnlTrackerState {
         ];
       })
     : [];
-  return { holidays: ensureDefaultHolidays(holidays), trades };
+  return { holidays: ensureDefaultHolidays(holidays), trades: dedupePnlTrades(trades) };
 }
 
 function parseLegInput(raw: string, allowZero = false): number | null {
@@ -357,6 +382,19 @@ function OpenTradeRow({
   );
 }
 
+function tradeCalendarDate(value: string) {
+  const date = parseYmd(value);
+  return `${String(date.getDate()).padStart(2, "0")} ${PNL_MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+function tradeHoldDaysDisplay(trade: PnlTrade, holidays: MarketHoliday[]) {
+  if (isPnlTradeOpen(trade)) {
+    return tradingDaysOpenCount(trade.date, toYmd(new Date()), holidays);
+  }
+  const hold = pnlTradeHoldDays(trade, holidays);
+  return hold != null ? hold : "–";
+}
+
 function returnLabel(pnl: number, capital: number | null | undefined) {
   if (capital == null || capital <= 0) return "–";
   const percent = (pnl / capital) * 100;
@@ -365,7 +403,10 @@ function returnLabel(pnl: number, capital: number | null | undefined) {
 }
 
 function newTradeId() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
 export function PnlTracker({ userId }: { userId: string }) {
@@ -573,6 +614,7 @@ export function PnlTracker({ userId }: { userId: string }) {
           <Summary
             year={year}
             days={days}
+            holidays={state.holidays}
             trades={yearTrades}
             allTrades={state.trades}
             desk={summaryDesk}
@@ -818,6 +860,7 @@ function YearSelect({ year, onYear }: { year: number; onYear: (year: number) => 
 function Summary({
   year,
   days,
+  holidays,
   trades,
   allTrades,
   desk,
@@ -827,6 +870,7 @@ function Summary({
 }: {
   year: number;
   days: string[];
+  holidays: MarketHoliday[];
   trades: PnlTrade[];
   allTrades: PnlTrade[];
   desk: SummaryDesk;
@@ -1295,6 +1339,7 @@ function Summary({
       </div>
       <ScopedTradesTable
         year={year}
+        holidays={holidays}
         trades={scopedTrades}
         allTrades={allTrades}
         periodLabel={periodLabel}
@@ -1351,11 +1396,13 @@ function scopedTradesForFilter(trades: PnlTrade[], outcome: TradeOutcomeFilter) 
 
 function ScopedTradesTable({
   year,
+  holidays,
   trades,
   allTrades,
   periodLabel,
 }: {
   year: number;
+  holidays: MarketHoliday[];
   trades: PnlTrade[];
   allTrades: PnlTrade[];
   periodLabel: string;
@@ -1402,7 +1449,9 @@ function ScopedTradesTable({
               <thead>
                 <tr>
                   <th>Stock Name</th>
-                  <th>Date</th>
+                  <th>Entry date</th>
+                  <th>Exit date</th>
+                  <th className={styles.num}>Days hold</th>
                   <th>Category</th>
                   <th className={styles.num}>P&amp;L</th>
                   <th className={styles.num}>Book / capital</th>
@@ -1412,13 +1461,14 @@ function ScopedTradesTable({
               <tbody>
                 {visible.map((trade) => {
                   const book = equityLedger.get(trade.id);
+                  const deployed = tradeDeployedCapital(trade);
                   const capitalCell =
                     trade.category === "equity"
                       ? book
                         ? formatInr(book.equityBefore)
                         : "–"
-                      : trade.capital
-                        ? formatInr(trade.capital)
+                      : deployed
+                        ? formatInr(deployed)
                         : "–";
                   const returnCell = tradeReturnDisplay(trade, equityLedger);
                   const returnTone =
@@ -1426,7 +1476,15 @@ function ScopedTradesTable({
                   return (
                   <tr key={trade.id}>
                     <td>{trade.instrument}</td>
-                    <td>{longDate(trade.date)}</td>
+                    <td>{tradeCalendarDate(trade.date)}</td>
+                    <td>
+                      {isPnlTradeOpen(trade)
+                        ? "–"
+                        : trade.exitDate
+                          ? tradeCalendarDate(trade.exitDate)
+                          : tradeCalendarDate(trade.date)}
+                    </td>
+                    <td className={styles.num}>{tradeHoldDaysDisplay(trade, holidays)}</td>
                     <td>{trade.category === "options" ? "Options" : "Equity"}</td>
                     <td className={cx(styles.num, styles[pnlClass(trade.pnl)])}>
                       <strong>{formatInr(trade.pnl)}</strong>
@@ -1587,7 +1645,6 @@ function Track({
           date={nav.date}
           holidays={holidays}
           allTrades={trades}
-          trades={tradesOn(trades, nav.date)}
           editingId={editingId}
           onOpenDate={onOpenDate}
           onEdit={onEdit}
@@ -1811,14 +1868,15 @@ function DayTiles({
   return (
     <div className={styles.tiles}>
       {(match?.days ?? []).map((date) => {
-        const dayTrades = tradesOn(trades, date);
+        const count = dayViewTradeCount(trades, date);
+        const dayClosed = closedTradesOn(trades, date);
         return (
           <Tile
             key={date}
             name={longDate(date)}
-            sub={`${dayTrades.length} trade${dayTrades.length === 1 ? "" : "s"}`}
-            total={sumPnl(dayTrades)}
-            count={dayTrades.length}
+            sub={`${count} trade${count === 1 ? "" : "s"}`}
+            total={sumPnl(dayClosed)}
+            count={count}
             onClick={() => onNav({ month, week, date })}
           />
         );
@@ -1963,7 +2021,6 @@ function DayDetail({
   date,
   holidays,
   allTrades,
-  trades,
   editingId,
   onOpenDate,
   onEdit,
@@ -1975,7 +2032,6 @@ function DayDetail({
   date: string;
   holidays: MarketHoliday[];
   allTrades: PnlTrade[];
-  trades: PnlTrade[];
   editingId: string | null;
   onOpenDate: (date: string) => void;
   onEdit: (id: string) => void;
@@ -1984,14 +2040,14 @@ function DayDetail({
   onDelete: (id: string) => void;
   onUpdateTrade: (id: string, patch: Partial<Omit<PnlTrade, "id">>) => void;
 }) {
-  const editing = trades.find((trade) => trade.id === editingId) ?? null;
+  const editing = allTrades.find((trade) => trade.id === editingId) ?? null;
   const openTrades = useMemo(
-    () => trades.filter((trade) => isPnlTradeOpen(trade)),
-    [trades]
+    () => openTradesAsOf(allTrades, date),
+    [allTrades, date]
   );
   const closedTrades = useMemo(
-    () => trades.filter((trade) => isPnlTradeClosed(trade)),
-    [trades]
+    () => closedTradesOn(allTrades, date),
+    [allTrades, date]
   );
   const closedLegCapitalTotal = useMemo(
     () =>
@@ -2004,7 +2060,10 @@ function DayDetail({
   const previous = adjacentTradingDay(date, holidays, -1);
   const next = adjacentTradingDay(date, holidays, 1);
   const total = sumPnl(closedTrades);
-  const capitalInvested = sumCapitalDeployed(trades);
+  const capitalInvested = useMemo(
+    () => sumCapitalDeployed([...openTrades, ...closedTrades]),
+    [openTrades, closedTrades]
+  );
   const deployedPnl = sumPnlOnDeployedCapital(closedTrades);
   const equityLedger = useMemo(() => buildEquityReturnLedger(allTrades), [allTrades]);
   const dayEquityTrades = useMemo(
@@ -2223,20 +2282,47 @@ function DayDetail({
       return;
     }
 
-    onSave({
-      category,
-      instrument: instrument.trim() || "–",
-      pnl: 0,
-      note: "",
-      capital: deployed,
-      quantity: qtyN,
-      entryPrice: entryN,
-      exitPrice: null,
-      exitDate: null,
-    });
+    const exitRaw = exitPriceInput.trim();
+    const exitN = exitRaw === "" ? null : parseLegInput(exitPriceInput, true);
+    if (exitRaw !== "" && exitN == null) {
+      setError("Check exit price");
+      return;
+    }
+
+    if (exitN != null) {
+      const amount = pnlFromLegs(qtyN, entryN, exitN);
+      if (amount == null) {
+        setError("Check entry and exit price");
+        return;
+      }
+      onSave({
+        category,
+        instrument: instrument.trim() || "–",
+        pnl: amount,
+        note: "",
+        capital: deployed,
+        quantity: qtyN,
+        entryPrice: entryN,
+        exitPrice: exitN,
+        exitDate: date,
+      });
+    } else {
+      onSave({
+        category,
+        instrument: instrument.trim() || "–",
+        pnl: 0,
+        note: "",
+        capital: deployed,
+        quantity: qtyN,
+        entryPrice: entryN,
+        exitPrice: null,
+        exitDate: null,
+      });
+    }
     setInstrument("");
     setQuantity("");
     setEntryPrice("");
+    setExitPriceInput("");
   }
 
   function handleTradeFormSubmit(event: FormEvent) {
@@ -2304,6 +2390,17 @@ function DayDetail({
           value={entryPrice}
           placeholder="Per unit"
           onChange={(event) => setEntryPrice(event.target.value)}
+        />
+      </label>
+      <label>
+        Exit (₹)
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          value={exitPriceInput}
+          placeholder="Optional"
+          onChange={(event) => setExitPriceInput(event.target.value)}
         />
       </label>
       <div className={cx(styles.dayFormSlot, styles.dayFormSubmit)}>

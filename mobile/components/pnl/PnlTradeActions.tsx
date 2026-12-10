@@ -8,10 +8,12 @@ export function PnlTradeActions({
   trade,
   onEdit,
   onChanged,
+  hideEdit = false,
 }: {
   trade: PnlEntry;
   onEdit: (trade: PnlEntry) => void;
   onChanged: () => void;
+  hideEdit?: boolean;
 }) {
   function confirmDelete() {
     Alert.alert("Delete this trade?", `${trade.instrument} · ${formatInr(trade.pnl)}`, [
@@ -43,7 +45,7 @@ export function PnlTradeActions({
       title={trade.instrument}
       actions={[
         { label: "Chart", icon: LineChart, onPress: openChart },
-        { label: "Edit", icon: Pencil, onPress: () => onEdit(trade) },
+        ...(hideEdit ? [] : [{ label: "Edit", icon: Pencil, onPress: () => onEdit(trade) }]),
         { label: "Delete", icon: Trash2, danger: true, onPress: confirmDelete },
       ]}
     />

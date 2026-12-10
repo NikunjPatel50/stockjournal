@@ -7,6 +7,7 @@ import { Pager, usePagination } from "@/components/ui/pagination";
 import { useTheme } from "@/lib/theme-context";
 import { cardLift, radii, spacing } from "@/lib/theme";
 import { cachedAccountData, formatInr, loadAccountData, type MobileTrade, type PnlEntry } from "@/lib/account-data";
+import { isPnlTradeOpen } from "@/lib/pnl-tracker";
 import { matchesInstrument, useInstrumentMode, type SwitchValue } from "@/lib/instrument-mode";
 import { useAccountLive } from "@/lib/use-account-live";
 import { JournalActions } from "@/components/journal/JournalActions";
@@ -86,15 +87,15 @@ export default function CalendarScreen() {
   const entries = useMemo(() => {
     if (view === "pnl") {
       return pnlTrades.flatMap((trade) => {
-        const date = trade.date.slice(0, 10);
+        const date = (isPnlTradeOpen(trade) ? trade.date : trade.exitDate ?? trade.date).slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
         return [
           {
             id: trade.id,
             date,
             title: trade.instrument,
-            detail: trade.category === "options" ? "Options" : "Equity",
-            pnl: trade.pnl,
+            detail: isPnlTradeOpen(trade) ? "Open" : trade.category === "options" ? "Options" : "Equity",
+            pnl: isPnlTradeOpen(trade) ? 0 : trade.pnl,
             trade: undefined as MobileTrade | undefined,
             pnlEntry: trade as PnlEntry | undefined,
           },

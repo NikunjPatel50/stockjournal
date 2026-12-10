@@ -22,6 +22,10 @@ export type PnlEntry = {
   pnl: number;
   note: string;
   capital: number | null;
+  quantity: number | null;
+  entryPrice: number | null;
+  exitPrice: number | null;
+  exitDate: string | null;
 };
 
 const inr = new Intl.NumberFormat("en-IN", {
@@ -97,6 +101,21 @@ function asPnl(raw: unknown): PnlEntry | null {
   if (trade.category !== "options" && trade.category !== "equity") return null;
   const pnl = asNumber(trade.pnl);
   if (pnl == null) return null;
+  const legQty =
+    typeof trade.quantity === "number" && Number.isFinite(trade.quantity) && trade.quantity > 0
+      ? Math.round(trade.quantity * 100) / 100
+      : null;
+  const entryPrice =
+    typeof trade.entryPrice === "number" && Number.isFinite(trade.entryPrice) && trade.entryPrice > 0
+      ? Math.round(trade.entryPrice * 100) / 100
+      : null;
+  const exitPrice =
+    typeof trade.exitPrice === "number" && Number.isFinite(trade.exitPrice) && trade.exitPrice >= 0
+      ? Math.round(trade.exitPrice * 100) / 100
+      : null;
+  const exitDate =
+    typeof trade.exitDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(trade.exitDate) ? trade.exitDate : null;
+
   return {
     id: trade.id,
     date,
@@ -108,6 +127,10 @@ function asPnl(raw: unknown): PnlEntry | null {
       typeof trade.capital === "number" && Number.isFinite(trade.capital) && trade.capital > 0
         ? Math.round(trade.capital * 100) / 100
         : null,
+    quantity: legQty,
+    entryPrice,
+    exitPrice,
+    exitDate,
   };
 }
 
@@ -256,6 +279,18 @@ export function stopAccountLiveSync() {
 }
 
 function cleanPnl(entry: Omit<PnlEntry, "id"> & { id?: string }): PnlEntry {
+  const quantity =
+    entry.quantity != null && entry.quantity > 0 ? Math.round(entry.quantity * 100) / 100 : null;
+  const entryPrice =
+    entry.entryPrice != null && entry.entryPrice > 0 ? Math.round(entry.entryPrice * 100) / 100 : null;
+  const exitPrice =
+    entry.exitPrice != null && entry.exitPrice >= 0 ? Math.round(entry.exitPrice * 100) / 100 : null;
+  const exitDate =
+    entry.exitDate && /^\d{4}-\d{2}-\d{2}$/.test(entry.exitDate) ? entry.exitDate : null;
+  let capital = entry.capital != null && entry.capital > 0 ? Math.round(entry.capital * 100) / 100 : null;
+  if (quantity != null && entryPrice != null) {
+    capital = Math.round(quantity * entryPrice * 100) / 100;
+  }
   return {
     id: entry.id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     date: entry.date,
@@ -263,7 +298,11 @@ function cleanPnl(entry: Omit<PnlEntry, "id"> & { id?: string }): PnlEntry {
     instrument: entry.instrument.trim() || "–",
     pnl: Math.round(entry.pnl * 100) / 100,
     note: entry.note.trim(),
-    capital: entry.capital != null && entry.capital > 0 ? Math.round(entry.capital * 100) / 100 : null,
+    capital,
+    quantity,
+    entryPrice,
+    exitPrice,
+    exitDate,
   };
 }
 
@@ -335,6 +374,23 @@ export async function updatePnlTrade(entry: PnlEntry): Promise<{ ok: true } | { 
       if (!item || typeof item !== "object" || (item as { id?: string }).id !== trade.id) return item;
       found = true;
       return { ...item, ...trade };
+    });
+    return found ? next : { error: "Trade not found" };
+  });
+}
+
+export async function patchPnlTrade(
+  id: string,
+  patch: Partial<Omit<PnlEntry, "id">>
+): Promise<{ ok: true } | { error: string }> {
+  return writePnlTrades((existing) => {
+    let found = false;
+    const next = existing.map((item) => {
+      if (!item || typeof item !== "object" || (item as { id?: string }).id !== id) return item;
+      found = true;
+      const current = asPnl(item);
+      if (!current) return item;
+      return cleanPnl({ ...current, ...patch, id });
     });
     return found ? next : { error: "Trade not found" };
   });

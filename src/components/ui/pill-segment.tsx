@@ -104,7 +104,9 @@ export function PillSegment<T extends string>({
                 transition={pillSpringTransition(!!reduceMotion)}
               />
             ) : null}
-            <span className="relative z-10">{option.label}</span>
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              {option.label}
+            </span>
           </button>
         );
       })}

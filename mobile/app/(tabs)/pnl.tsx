@@ -7,6 +7,7 @@ import { KeyboardSheet } from "@/components/ui/keyboard-sheet";
 import { DateField } from "@/components/ui/date-field";
 import { Activity, CalendarRange, ChevronDown, ListOrdered, Target, TrendingDown, TrendingUp } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { DayPnlSections } from "@/components/pnl/DayPnlSections";
 import { PnlTradeActions } from "@/components/pnl/PnlTradeActions";
 import { TabScreen } from "@/components/screens/TabScreen";
 import { Pager, usePagination } from "@/components/ui/pagination";
@@ -33,6 +34,23 @@ import {
   tradeResultLabel,
   tradeReturnDisplay,
 } from "@/lib/equity-book";
+import {
+  closedTradesOn,
+  dayViewTradeCount,
+  DEFAULT_MARKET_HOLIDAYS,
+  deployedCapitalFromLegs,
+  isPnlTradeClosed,
+  isPnlTradeOpen,
+  openTradesAsOf,
+  parseLegInput,
+  pnlFromLegs,
+  pnlTradeHoldDays,
+  sumPnlTrades,
+  tradeDeployedCapital,
+  tradingDaysInMonth,
+  tradingDaysOpenCount,
+  weekTradingDays,
+} from "@/lib/pnl-tracker";
 import { useAccountLive } from "@/lib/use-account-live";
 
 type Period = "year" | "month" | "week";
@@ -238,23 +256,20 @@ export default function PnlScreen() {
   );
 
   const weeks = useMemo(() => {
-    const groups = new Map<string, string[]>();
+    const mondays = new Set<string>();
     for (const trade of yearTrades) {
-      const monday = mondayOf(trade.date);
-      const dates = groups.get(monday) ?? [];
-      if (!dates.includes(trade.date)) dates.push(trade.date);
-      groups.set(monday, dates);
+      mondays.add(mondayOf(trade.exitDate ?? trade.date));
+      if (trade.date) mondays.add(mondayOf(trade.date));
     }
-    return [...groups.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([monday, dates]) => {
-        const sorted = [...dates].sort();
-        return {
-          monday,
-          dates: sorted,
-          label: weekLabel(monday),
-        };
-      });
+    const todayMonday = mondayOf(toYmd(new Date()));
+    mondays.add(todayMonday);
+    return [...mondays]
+      .sort()
+      .map((monday) => ({
+        monday,
+        dates: weekTradingDays(monday),
+        label: weekLabel(monday),
+      }));
   }, [yearTrades]);
 
   const selectedWeek = weeks.find((week) => week.monday === weekStart) ?? weeks[weeks.length - 1];
@@ -262,9 +277,13 @@ export default function PnlScreen() {
     const withTrades = MONTHS.map((name, index) => {
       const monthNumber = index + 1;
       return { value: String(monthNumber), label: name };
-    }).filter((option) =>
-      yearTrades.some((trade) => Number(trade.date.slice(5, 7)) === Number(option.value))
-    );
+    }).filter((option) => {
+      const monthNumber = Number(option.value);
+      return yearTrades.some((trade) => {
+        const booked = trade.exitDate ?? trade.date;
+        return Number(booked.slice(5, 7)) === monthNumber || Number(trade.date.slice(5, 7)) === monthNumber;
+      });
+    });
     return withTrades.length > 0
       ? withTrades
       : [{ value: String(month), label: MONTHS[month - 1]! }];
@@ -272,7 +291,10 @@ export default function PnlScreen() {
 
   const weekSelectOptions = useMemo(() => {
     const withTrades = weeks.filter((week) =>
-      yearTrades.some((trade) => week.dates.includes(trade.date))
+      yearTrades.some((trade) => {
+        const booked = trade.exitDate ?? trade.date;
+        return week.dates.includes(booked) || week.dates.includes(trade.date);
+      })
     );
     return (withTrades.length ? withTrades : weeks).map((week) => ({
       value: week.monday,
@@ -300,21 +322,40 @@ export default function PnlScreen() {
       ? (weekSelectOptions.find((option) => option.value === selectedWeek?.monday)?.label ?? "—")
       : (monthSelectOptions.find((option) => Number(option.value) === month)?.label ?? MONTHS[month - 1]!);
 
-  const scopedTrades = yearTrades.filter((trade) => {
-    if (period === "month") return Number(trade.date.slice(5, 7)) === month;
-    if (period === "week") return selectedWeek?.dates.includes(trade.date) ?? false;
-    return true;
-  });
+  const scopedTrades = useMemo(() => {
+    return yearTrades.filter((trade) => {
+      if (!isPnlTradeClosed(trade)) return false;
+      const booked = trade.exitDate ?? trade.date;
+      if (!booked.startsWith(`${year}-`)) return false;
+      if (period === "month") return Number(booked.slice(5, 7)) === month;
+      if (period === "week") return selectedWeek?.dates.includes(booked) ?? false;
+      return true;
+    });
+  }, [yearTrades, year, period, month, selectedWeek]);
+
+  const dayScopeTrades = useMemo(() => yearTrades, [yearTrades]);
+
+  const candidateDays = useMemo(() => {
+    if (period === "week" && selectedWeek) return selectedWeek.dates;
+    if (period === "month") return tradingDaysInMonth(year, month);
+    const dates = new Set<string>();
+    for (const trade of dayScopeTrades) {
+      dates.add(trade.exitDate ?? trade.date);
+      if (trade.date) dates.add(trade.date);
+    }
+    return [...dates].filter((date) => date.startsWith(`${year}-`)).sort();
+  }, [dayScopeTrades, month, period, selectedWeek, year]);
 
   const activeDays = useMemo(() => {
-    const grouped = new Map<string, PnlEntry[]>();
-    for (const trade of scopedTrades) {
-      grouped.set(trade.date, [...(grouped.get(trade.date) ?? []), trade]);
-    }
-    return [...grouped.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([date, entries]) => ({ date, entries, total: sumPnl(entries) }));
-  }, [scopedTrades]);
+    return candidateDays
+      .filter((date) => dayViewTradeCount(dayScopeTrades, date) > 0)
+      .map((date) => ({
+        date,
+        open: openTradesAsOf(dayScopeTrades, date),
+        closed: closedTradesOn(dayScopeTrades, date),
+        total: sumPnlTrades(closedTradesOn(dayScopeTrades, date)),
+      }));
+  }, [candidateDays, dayScopeTrades]);
 
   const total = sumPnl(scopedTrades);
   const options = sumPnl(scopedTrades, "options");
@@ -345,31 +386,43 @@ export default function PnlScreen() {
 
   const buckets = useMemo(() => {
     if (period === "week") {
-      return (selectedWeek?.dates ?? []).map((date) =>
-        bucketFor(date, longDate(date), DAYS[parseYmd(date).getDay()], scopedTrades.filter((trade) => trade.date === date))
-      );
+      return (selectedWeek?.dates ?? []).map((date) => {
+        const closed = closedTradesOn(dayScopeTrades, date);
+        const visible = [...openTradesAsOf(dayScopeTrades, date), ...closed];
+        return bucketFor(
+          date,
+          longDate(date),
+          DAYS[parseYmd(date).getDay()],
+          visible,
+          sumPnlTrades(closed),
+          dayViewTradeCount(dayScopeTrades, date)
+        );
+      });
     }
     if (period === "month") {
       return weeks
         .filter((week) => week.dates.some((date) => Number(date.slice(5, 7)) === month))
-        .map((week) =>
-          bucketFor(
-            week.monday,
-            week.label,
-            shortDate(week.monday),
-            scopedTrades.filter((trade) => week.dates.includes(trade.date))
-          )
-        );
+        .map((week) => {
+          const closed = week.dates.flatMap((date) => closedTradesOn(dayScopeTrades, date));
+          const visible = week.dates.flatMap((date) => [
+            ...openTradesAsOf(dayScopeTrades, date),
+            ...closedTradesOn(dayScopeTrades, date),
+          ]);
+          const unique = [...new Map(visible.map((trade) => [trade.id, trade])).values()];
+          return bucketFor(week.monday, week.label, shortDate(week.monday), unique, sumPnlTrades(closed), unique.length);
+        });
     }
-    return MONTHS.map((name, index) =>
-      bucketFor(
-        String(index + 1),
-        name,
-        MONTHS_SHORT[index],
-        yearTrades.filter((trade) => Number(trade.date.slice(5, 7)) === index + 1)
-      )
-    );
-  }, [month, period, scopedTrades, selectedWeek, weeks, yearTrades]);
+    return MONTHS.map((name, index) => {
+      const monthDays = tradingDaysInMonth(year, index + 1);
+      const closed = monthDays.flatMap((date) => closedTradesOn(dayScopeTrades, date));
+      const visible = monthDays.flatMap((date) => [
+        ...openTradesAsOf(dayScopeTrades, date),
+        ...closedTradesOn(dayScopeTrades, date),
+      ]);
+      const unique = [...new Map(visible.map((trade) => [trade.id, trade])).values()];
+      return bucketFor(String(index + 1), name, MONTHS_SHORT[index], unique, sumPnlTrades(closed), unique.length);
+    });
+  }, [dayScopeTrades, month, period, selectedWeek, weeks, year]);
 
   const filledBuckets = buckets.filter((item) => item.count > 0);
   const openBucket = filledBuckets.find((item) => item.key === selectedBucket) ?? null;
@@ -408,6 +461,7 @@ export default function PnlScreen() {
         <View style={styles.pnlControlsStack}>
           <SegmentedControl
             variant="solid"
+            style={styles.pnlControlFull}
             value={pnlDesk}
             onChange={setPnlDesk}
             items={[
@@ -417,9 +471,10 @@ export default function PnlScreen() {
             ]}
           />
           <GestureDetector gesture={periodTabGesture}>
-            <View>
+            <View style={styles.pnlControlFull}>
               <SegmentedControl
                 variant="underline"
+                style={styles.pnlControlFull}
                 value={period}
                 onChange={setPeriod}
                 items={[
@@ -430,17 +485,19 @@ export default function PnlScreen() {
               />
             </View>
           </GestureDetector>
-          <PeriodDetailField
-            colors={colors}
-            disabled={period === "year"}
-            label={period === "week" ? "Week" : "Month"}
-            valueLabel={periodDetailLabel}
-            options={period === "week" ? weekSelectOptions : monthSelectOptions}
-            onSelect={(value) => {
-              if (period === "week") setWeekStart(value);
-              else setMonth(Number(value));
-            }}
-          />
+          {period !== "year" ? (
+            <PeriodDetailField
+              colors={colors}
+              disabled={false}
+              label={period === "week" ? "Week" : "Month"}
+              valueLabel={periodDetailLabel}
+              options={period === "week" ? weekSelectOptions : monthSelectOptions}
+              onSelect={(value) => {
+                if (period === "week") setWeekStart(value);
+                else setMonth(Number(value));
+              }}
+            />
+          ) : null}
         </View>
       }
       refreshControl={
@@ -541,7 +598,7 @@ export default function PnlScreen() {
           <Text style={{ color: colors.muted, fontWeight: "500", fontSize: 12 }}> · {deskLabel}</Text>
         </Text>
         {filledBuckets.length ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chartScrollContent}>
           <View
             style={[
               styles.chart,
@@ -566,7 +623,7 @@ export default function PnlScreen() {
                   <View style={styles.chartTrack}>
                     <View
                       style={{
-                        height: Math.max(8, (Math.abs(item.total) / maxAbs) * 88),
+                        height: Math.max(8, (Math.abs(item.total) / maxAbs) * 56),
                         backgroundColor: item.total >= 0 ? colors.profit : colors.loss,
                         borderRadius: 6,
                         width: "70%",
@@ -735,11 +792,12 @@ export default function PnlScreen() {
           const date = parseYmd(day.date);
           const tone = day.total >= 0 ? colors.profit : colors.loss;
           const tint = day.total >= 0 ? colors.glow : isDark ? "rgba(243,99,98,0.16)" : "rgba(214,59,67,0.12)";
-          const dayOptions = sumPnl(day.entries, "options");
-          const dayEquity = sumPnl(day.entries, "equity");
-          const dayEquityTrades = day.entries.filter((trade) => trade.category === "equity");
+          const dayOptions = sumPnl(day.closed, "options");
+          const dayEquity = sumPnl(day.closed, "equity");
+          const dayEquityTrades = day.closed.filter((trade) => trade.category === "equity");
           const equityDayReturnPct = equityScopedPeriodReturnPct(trades, dayEquityTrades);
-          const capitalInvested = sumCapitalDeployed(day.entries);
+          const capitalInvested = sumCapitalDeployed([...day.open, ...day.closed]);
+          const visibleCount = day.open.length + day.closed.length;
           return (
             <View
               key={day.date}
@@ -755,7 +813,7 @@ export default function PnlScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.listTitle, { color: colors.foreground }]}>{DAYS_LONG[date.getDay()]}</Text>
                     <Text style={{ color: colors.muted, fontSize: 12 }}>
-                      {day.entries.length} trade{day.entries.length === 1 ? "" : "s"} · {shortDate(day.date)} {date.getFullYear()}
+                      {visibleCount} trade{visibleCount === 1 ? "" : "s"} · {shortDate(day.date)} {date.getFullYear()}
                       {capitalInvested > 0 ? ` · Cap ${formatInr(capitalInvested)}` : ""}
                       {pnlDesk !== "options" && dayEquityTrades.length > 0 && equityDayReturnPct != null
                         ? ` · ${formatSignedPercent(equityDayReturnPct)} book`
@@ -779,10 +837,11 @@ export default function PnlScreen() {
                   </View>
                 ) : null}
 
-                <DayTrades
-                  entries={day.entries}
-                  dayTotal={day.total}
+                <DayPnlSections
+                  day={day.date}
                   equityLedger={equityLedger}
+                  openTrades={day.open}
+                  closedTrades={day.closed}
                   resetKey={`${scopeKey}|${day.date}`}
                   onEdit={setEditing}
                   onChanged={() => void load()}
@@ -799,7 +858,7 @@ export default function PnlScreen() {
       <AddTradeSheet
         visible={adding || editing != null}
         trade={editing}
-        category={editing?.category ?? (pnlDesk === "options" ? "options" : pnlDesk === "equity" ? "equity" : "options")}
+        category={editing?.category ?? (pnlDesk === "options" ? "options" : "equity")}
         onClose={() => {
           setAdding(false);
           setEditing(null);
@@ -840,14 +899,16 @@ export function AddTradeSheet({
   onSaved: (category: "options" | "equity") => Promise<void>;
 }) {
   const { colors } = useTheme();
-  const instrumentRef = useRef<TextInput>(null);
-  const pnlRef = useRef<TextInput>(null);
-  const capitalRef = useRef<TextInput>(null);
+  const qtyRef = useRef<TextInput>(null);
+  const entryRef = useRef<TextInput>(null);
+  const exitRef = useRef<TextInput>(null);
   const [category, setCategory] = useState(initialCategory);
   const [date, setDate] = useState(todayYmd);
   const [instrument, setInstrument] = useState("");
-  const [pnl, setPnl] = useState("");
-  const [capital, setCapital] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [entryPrice, setEntryPrice] = useState("");
+  const [exitPrice, setExitPrice] = useState("");
+  const [exitDate, setExitDate] = useState(todayYmd);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -856,8 +917,10 @@ export function AddTradeSheet({
     setCategory(trade?.category ?? initialCategory);
     setDate(trade?.date ?? todayYmd());
     setInstrument(trade && trade.instrument !== "–" ? trade.instrument : "");
-    setPnl(trade ? String(trade.pnl) : "");
-    setCapital(trade?.capital ? String(trade.capital) : "");
+    setQuantity(trade?.quantity ? String(trade.quantity) : "");
+    setEntryPrice(trade?.entryPrice ? String(trade.entryPrice) : "");
+    setExitPrice(trade?.exitPrice != null ? String(trade.exitPrice) : "");
+    setExitDate(trade?.exitDate ?? todayYmd());
     setError("");
   }, [visible, initialCategory, trade]);
 
@@ -866,23 +929,77 @@ export function AddTradeSheet({
       setError("Use a date like 2026-11-25");
       return;
     }
-    const amount = Number(pnl.trim());
-    if (pnl.trim() === "" || Number.isNaN(amount)) {
-      setError("Enter a P&L amount");
+    const qtyN = parseLegInput(quantity);
+    const entryN = parseLegInput(entryPrice);
+    if (qtyN == null || entryN == null) {
+      setError("Enter quantity and entry price");
       return;
     }
-    let deployed: number | null = null;
-    if (capital.trim() !== "") {
-      const capitalAmount = Number(capital.trim());
-      if (Number.isNaN(capitalAmount) || capitalAmount <= 0) {
-        setError("Enter capital deployed as a positive amount");
+    const deployed = deployedCapitalFromLegs(qtyN, entryN);
+    if (deployed == null) {
+      setError("Check quantity and entry price");
+      return;
+    }
+
+    const exitRaw = exitPrice.trim();
+    const exitN = exitRaw === "" ? null : parseLegInput(exitPrice, true);
+    if (exitRaw !== "" && exitN == null) {
+      setError("Check exit price");
+      return;
+    }
+
+    let resolvedExitDate = exitDate.trim();
+    if (exitN != null) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(resolvedExitDate)) {
+        setError("Enter a valid exit date");
         return;
       }
-      deployed = capitalAmount;
+      if (resolvedExitDate < date.trim()) {
+        setError("Exit date cannot be before entry date");
+        return;
+      }
+      const amount = pnlFromLegs(qtyN, entryN, exitN);
+      if (amount == null) {
+        setError("Check entry and exit price");
+        return;
+      }
+      setSaving(true);
+      const payload = {
+        date: date.trim(),
+        category,
+        instrument,
+        pnl: amount,
+        note: trade?.note ?? "",
+        capital: deployed,
+        quantity: qtyN,
+        entryPrice: entryN,
+        exitPrice: exitN,
+        exitDate: resolvedExitDate,
+      };
+      const result = trade ? await updatePnlTrade({ ...payload, id: trade.id }) : await addPnlTrade(payload);
+      setSaving(false);
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      await onSaved(category);
+      return;
     }
+
     setSaving(true);
-    const payload = { date: date.trim(), category, instrument, pnl: amount, note: trade?.note ?? "", capital: deployed };
-    const result = trade ? await updatePnlTrade({ ...payload, id: trade.id }) : await addPnlTrade(payload);
+    const openPayload = {
+      date: date.trim(),
+      category,
+      instrument,
+      pnl: 0,
+      note: trade?.note ?? "",
+      capital: deployed,
+      quantity: qtyN,
+      entryPrice: entryN,
+      exitPrice: null,
+      exitDate: null,
+    };
+    const result = trade ? await updatePnlTrade({ ...openPayload, id: trade.id }) : await addPnlTrade(openPayload);
     setSaving(false);
     if ("error" in result) {
       setError(result.error);
@@ -921,10 +1038,10 @@ export function AddTradeSheet({
       contentStyle={styles.sheetContent}
     >
             <Text style={[styles.section, { color: colors.foreground, paddingRight: 44, minHeight: 32, textAlignVertical: "center" }]}>{trade ? "Edit Trade" : "Add Trade"}</Text>
-            <Text style={{ color: colors.muted, fontSize: 12 }}>Date</Text>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>Entry date</Text>
             <DateField value={date} onChange={setDate} />
             <View style={styles.pills}>
-              {(["options", "equity"] as const).map((value) => (
+              {(["equity", "options"] as const).map((value) => (
                 <Pressable
                   key={value}
                   onPress={() => setCategory(value)}
@@ -933,10 +1050,11 @@ export function AddTradeSheet({
                     {
                       backgroundColor: category === value ? colors.primary : colors.background,
                       borderColor: category === value ? colors.primary : colors.border,
+                      flex: 1,
                     },
                   ]}
                 >
-                  <Text style={{ color: category === value ? colors.primaryForeground : colors.foreground, fontWeight: "600", letterSpacing: 0.4 }}>
+                  <Text style={{ color: category === value ? colors.primaryForeground : colors.foreground, fontWeight: "600", letterSpacing: 0.4, textAlign: "center" }}>
                     {value === "options" ? "Options" : "Stocks"}
                   </Text>
                 </Pressable>
@@ -944,35 +1062,51 @@ export function AddTradeSheet({
             </View>
             <Text style={{ color: colors.muted, fontSize: 12 }}>Instrument</Text>
             <Input
-              ref={instrumentRef}
               value={instrument}
               onChangeText={setInstrument}
-              placeholder="e.g. NIFTY 25600 CE"
               autoCapitalize="characters"
               returnKeyType="next"
               submitBehavior="submit"
-              onSubmitEditing={() => pnlRef.current?.focus()}
+              onSubmitEditing={() => qtyRef.current?.focus()}
             />
-            <Text style={{ color: colors.muted, fontSize: 12 }}>P&L (₹)</Text>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>Quantity</Text>
             <Input
-              ref={pnlRef}
-              value={pnl}
-              onChangeText={setPnl}
-              placeholder="+ profit / − loss"
-              keyboardType="numbers-and-punctuation"
+              ref={qtyRef}
+              value={quantity}
+              onChangeText={setQuantity}
+              keyboardType="decimal-pad"
               returnKeyType="next"
               submitBehavior="submit"
-              onSubmitEditing={() => capitalRef.current?.focus()}
+              onSubmitEditing={() => entryRef.current?.focus()}
             />
-            <Text style={{ color: colors.muted, fontSize: 12 }}>Capital deployed (₹)</Text>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>Entry (₹)</Text>
             <Input
-              ref={capitalRef}
-              value={capital}
-              onChangeText={setCapital}
-              placeholder="Optional"
-              keyboardType="numbers-and-punctuation"
-              returnKeyType="done"
+              ref={entryRef}
+              value={entryPrice}
+              onChangeText={setEntryPrice}
+              keyboardType="decimal-pad"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => (trade ? exitRef.current?.focus() : undefined)}
             />
+            {trade ? (
+              <>
+                <Text style={{ color: colors.muted, fontSize: 12 }}>Exit (₹)</Text>
+                <Input
+                  ref={exitRef}
+                  value={exitPrice}
+                  onChangeText={setExitPrice}
+                  keyboardType="decimal-pad"
+                  returnKeyType="next"
+                />
+                <Text style={{ color: colors.muted, fontSize: 12 }}>Exit date</Text>
+                <DateField value={exitDate} onChange={setExitDate} />
+              </>
+            ) : (
+              <Text style={{ color: colors.muted, fontSize: 12 }}>
+                Leave exit empty to keep the position open. Close later from the day view.
+              </Text>
+            )}
             {error ? <Text style={{ color: colors.loss }}>{error}</Text> : null}
             <Button label={trade ? "Save" : "Add Trade"} loading={saving} onPress={() => void save()} />
             {trade ? (
@@ -984,16 +1118,24 @@ export function AddTradeSheet({
   );
 }
 
-function bucketFor(key: string, label: string, short: string, trades: PnlEntry[] | undefined) {
+function bucketFor(
+  key: string,
+  label: string,
+  short: string,
+  trades: PnlEntry[] | undefined,
+  totalPnl?: number,
+  count?: number
+) {
   const rows = trades ?? [];
+  const closedOnly = rows.filter((trade) => isPnlTradeClosed(trade));
   return {
     key,
     label,
     short,
-    count: rows.length,
-    options: sumPnl(rows, "options"),
-    equity: sumPnl(rows, "equity"),
-    total: sumPnl(rows),
+    count: count ?? rows.length,
+    options: sumPnl(closedOnly, "options"),
+    equity: sumPnl(closedOnly, "equity"),
+    total: totalPnl ?? sumPnl(closedOnly),
     trades: rows,
   };
 }
@@ -1053,10 +1195,24 @@ function Kpi({
   );
 }
 
+function formatTradeCalendarDate(value: string) {
+  const date = parseYmd(value);
+  return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+function tradeHoldDaysLabel(trade: PnlEntry) {
+  if (isPnlTradeOpen(trade)) {
+    return `${tradingDaysOpenCount(trade.date, toYmd(new Date()), DEFAULT_MARKET_HOLIDAYS)}d`;
+  }
+  const hold = pnlTradeHoldDays(trade, DEFAULT_MARKET_HOLIDAYS);
+  return hold != null ? `${hold}d` : "–";
+}
+
 function CompactTradeRow({
   trade,
   divider,
   showDate = true,
+  showTradeDates = false,
   dayTotal,
   equityLedger,
   onEdit,
@@ -1065,6 +1221,7 @@ function CompactTradeRow({
   trade: PnlEntry;
   divider: boolean;
   showDate?: boolean;
+  showTradeDates?: boolean;
   dayTotal?: number;
   equityLedger: Map<string, import("@/lib/equity-book").EquityTradeLedgerRow>;
   onEdit: (trade: PnlEntry) => void;
@@ -1073,18 +1230,28 @@ function CompactTradeRow({
 }) {
   const { colors } = useTheme();
   const tone = trade.pnl >= 0 ? colors.profit : colors.loss;
-  const deployed = trade.capital != null && trade.capital > 0;
+  const capital = tradeDeployedCapital(trade);
   const book = equityLedger.get(trade.id);
+  const open = isPnlTradeOpen(trade);
+  const exitDateLabel = open
+    ? "–"
+    : trade.exitDate
+      ? formatTradeCalendarDate(trade.exitDate)
+      : formatTradeCalendarDate(trade.date);
   const meta = [
     trade.category === "options" ? "Options" : "Equity",
-    tradeResultLabel(trade.pnl),
-    showDate ? shortDate(trade.date) : null,
+    open ? "Open" : tradeResultLabel(trade.pnl),
+    showTradeDates
+      ? `Entry ${formatTradeCalendarDate(trade.date)} · Exit ${exitDateLabel} · Hold ${tradeHoldDaysLabel(trade)}`
+      : showDate
+        ? shortDate(trade.date)
+        : null,
     trade.category === "equity" && book
       ? `Book ${formatInr(book.equityBefore)}`
-      : deployed
-        ? `Cap ${formatInr(trade.capital!)}`
+      : capital
+        ? `Cap ${formatInr(capital)}`
         : null,
-    dayTotal != null && dayTotal !== 0 ? `Day ${formatDayPnlShare(trade.pnl, dayTotal)}` : null,
+    !open && dayTotal != null && dayTotal !== 0 ? `Day ${formatDayPnlShare(trade.pnl, dayTotal)}` : null,
   ]
     .filter(Boolean)
     .join("  ·  ");
@@ -1105,10 +1272,16 @@ function CompactTradeRow({
         </Text>
       </View>
       <View style={styles.tradePnl}>
-        <Text style={[styles.tradeAmount, { color: tone }]}>{formatInr(trade.pnl)}</Text>
-        {trade.category === "equity" || deployed ? (
+        <Text style={[styles.tradeAmount, { color: open ? colors.muted : tone }]}>
+          {open ? "Open" : formatInr(trade.pnl)}
+        </Text>
+        {trade.category === "equity" || capital ? (
           <Text style={[styles.tradeReturn, { color: tone }]}>
-            {trade.category === "equity" ? tradeReturnDisplay(trade, equityLedger) : formatReturn(trade.pnl, trade.capital)}
+            {open
+              ? "–"
+              : trade.category === "equity"
+                ? tradeReturnDisplay(trade, equityLedger)
+                : formatReturn(trade.pnl, capital)}
           </Text>
         ) : null}
       </View>
@@ -1117,46 +1290,9 @@ function CompactTradeRow({
   );
 }
 
-const DAY_PAGE_SIZE = 3;
-
-function DayTrades({
-  entries,
-  dayTotal,
-  equityLedger,
-  resetKey,
-  onEdit,
-  onChanged,
-}: {
-  entries: PnlEntry[];
-  dayTotal: number;
-  equityLedger: Map<string, import("@/lib/equity-book").EquityTradeLedgerRow>;
-  resetKey: string;
-  onEdit: (trade: PnlEntry) => void;
-  onChanged: () => void;
-}) {
-  const sorted = useMemo(() => [...entries].sort((left, right) => right.pnl - left.pnl), [entries]);
-  const pager = usePagination(sorted, DAY_PAGE_SIZE, resetKey);
-  return (
-    <View>
-      {pager.visible.map((trade, index) => (
-        <CompactTradeRow
-          key={trade.id}
-          trade={trade}
-          divider={index > 0}
-          showDate={false}
-          dayTotal={dayTotal}
-          equityLedger={equityLedger}
-          onEdit={onEdit}
-          onChanged={onChanged}
-        />
-      ))}
-      <Pager {...pager} style={{ paddingTop: spacing.sm }} />
-    </View>
-  );
-}
-
 function tradesForFilters(trades: PnlEntry[], outcome: TradeOutcome) {
   const list = trades.filter((trade) => {
+    if (!isPnlTradeClosed(trade)) return false;
     if (outcome === "win") return trade.pnl > 0;
     if (outcome === "loss") return trade.pnl < 0;
     return true;
@@ -1228,6 +1364,7 @@ function ScopedTradesTable({
               key={trade.id}
               trade={trade}
               divider={index > 0}
+              showTradeDates
               equityLedger={equityLedger}
               onEdit={onEdit}
               onChanged={onChanged}
@@ -1247,21 +1384,22 @@ function ScopedTradesTable({
 
 const styles = StyleSheet.create({
   pnlControlsStack: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: 8,
-    marginTop: 8,
+    width: "100%",
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: 10,
+    marginTop: 10,
+  },
+  pnlControlFull: {
+    width: "100%",
   },
   periodDetailField: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    minWidth: 148,
-    maxWidth: 240,
+    width: "100%",
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderRadius: radii.pill,
     borderWidth: 1,
   },
@@ -1313,7 +1451,8 @@ const styles = StyleSheet.create({
   section: { fontSize: 13, fontWeight: "600", letterSpacing: 0.2 },
   chart: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
   chartCol: { flex: 1, alignItems: "center", gap: 4 },
-  chartTrack: { height: 96, width: "100%", justifyContent: "flex-end", alignItems: "center" },
+  chartScrollContent: { alignItems: "flex-end" },
+  chartTrack: { height: 64, width: "100%", justifyContent: "flex-end", alignItems: "center" },
   chartLabel: { fontSize: 11, fontWeight: "700" },
   bucketDetail: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -1321,9 +1460,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: spacing.sm,
   },
-  periodSection: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, alignItems: "stretch" },
-  chartPanel: { flexGrow: 1.4, flexBasis: "52%", minWidth: 280 },
-  periodPanel: { flexGrow: 1, flexBasis: "42%", minWidth: 260 },
+  periodSection: { flexDirection: "column", gap: spacing.sm, alignItems: "stretch" },
+  chartPanel: { alignSelf: "stretch" },
+  periodPanel: { alignSelf: "stretch" },
   splitGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   splitTile: {
     width: "31.2%",

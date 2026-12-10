@@ -16,11 +16,8 @@ import {
 const RECENT_LIMIT = 5;
 
 function sortByLastSync(rows: AdminUserRow[]): AdminUserRow[] {
-  return [...rows].sort((a, b) => {
-    const left = a.lastTradeSync ?? a.createdAt;
-    const right = b.lastTradeSync ?? b.createdAt;
-    return right.localeCompare(left);
-  });
+  const syncKey = (row: AdminUserRow) => String(row.lastTradeSync ?? row.createdAt ?? "");
+  return [...rows].sort((a, b) => syncKey(b).localeCompare(syncKey(a)));
 }
 
 export default async function AdminOverviewPage() {
