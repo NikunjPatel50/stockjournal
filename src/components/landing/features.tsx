@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   CalendarDays,
@@ -63,14 +62,7 @@ export function LandingFeatures() {
             Dashboard, Journal, Analytics, Calendar, Settings, and Feedback. The same screens
             as{" "}
             <span className="font-medium text-foreground">swingtradinglog.com</span>
-            , included free. What&apos;s next is on the{" "}
-            <Link
-              href="/roadmap"
-              className="font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400"
-            >
-              roadmap
-            </Link>
-            .
+            , included free.
           </p>
         </div>
 

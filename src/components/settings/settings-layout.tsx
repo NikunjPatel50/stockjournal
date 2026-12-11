@@ -8,7 +8,7 @@ export function SettingsPanel({ children, className }: {
   className?: string;
 }) {
   return (
-    <div className={cn("flex min-h-[min(32rem,70vh)] flex-col bg-card", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-4", className)}>
       {children}
     </div>
   );
@@ -24,41 +24,19 @@ export function SettingsPanelHero({
   subtitle: string;
 }) {
   return (
-    <div className="relative border-b border-border px-6 py-6 sm:px-8">
-      <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-muted/80 via-card to-card"
-        aria-hidden
-      />
-      <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex size-16 shrink-0 items-center justify-center rounded-full border border-border bg-background text-lg font-semibold tracking-tight text-foreground shadow-sm">
+    <div className="rounded-2xl bg-[#27594e] px-5 py-6 text-white sm:px-7 dark:bg-[#193f36]">
+      <h2 className="mb-4 text-sm font-medium text-emerald-50">Profile &amp; account</h2>
+      <div className="flex items-center gap-4">
+        <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg font-semibold ring-1 ring-white/25">
           {initials}
         </div>
         <div className="min-w-0">
-          <p className="truncate text-lg font-semibold tracking-tight text-foreground">
+          <p className="truncate text-2xl font-semibold tracking-tight">
             {title || "Your name"}
           </p>
-          <p className="truncate text-sm text-muted-foreground">
-            {subtitle || "Add a display title"}
-          </p>
+          {subtitle && <p className="mt-1 truncate text-sm text-emerald-50">{subtitle}</p>}
         </div>
       </div>
-    </div>
-  );
-}
-
-export function SettingsPanelIntro({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="border-b border-border px-6 py-5 sm:px-8">
-      <h2 className="text-base font-semibold tracking-tight text-foreground">
-        {title}
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
     </div>
   );
 }
@@ -75,9 +53,9 @@ export function SettingsSection({
   className?: string;
 }) {
   return (
-    <section className={cn("px-6 py-6 sm:px-8", className)}>
+    <section className={cn("min-w-0 rounded-2xl border border-border bg-card p-5 sm:p-6", className)}>
       <div className="mb-4 max-w-xl">
-        <h3 className="text-sm font-medium text-foreground">{title}</h3>
+        <h3 className="text-base font-semibold text-foreground">{title}</h3>
         {description ? (
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {description}
@@ -97,7 +75,7 @@ export function SettingsPanelFooter({
   hint?: string;
 }) {
   return (
-    <div className="mt-auto flex flex-col gap-3 border-t border-border bg-muted/25 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+    <div className="col-span-full flex flex-wrap items-center justify-between gap-3 border-t border-border px-1 py-4">
       {hint ? (
         <p className="text-xs text-muted-foreground">{hint}</p>
       ) : (

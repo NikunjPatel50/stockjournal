@@ -215,14 +215,14 @@
   margin-left: 6px;
 }
 
-.grid2 {
+.gridCharts {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 28px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 12px;
 }
 
-.gridCharts {
-  gap: 12px;
+@media (max-width: 1024px) {
+  .gridCharts { grid-template-columns: minmax(0, 1fr); }
 }
 
 .gridPeriod {
@@ -1349,87 +1349,6 @@
 .hint { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
 .empty { text-align: center; color: var(--muted); padding: 28px 10px; }
 
-.chart { width: 100%; height: auto; display: block; }
-.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
-.legend i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  margin-right: 6px;
-  vertical-align: -1px;
-}
-
-.tip {
-  position: fixed;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-  background: var(--card);
-  color: var(--ink-2);
-  padding: 14px 16px 12px;
-  border: 2px solid color-mix(in oklab, var(--line) 65%, transparent);
-  border-radius: 14px;
-  box-shadow:
-    0 18px 48px rgba(0, 0, 0, 0.42),
-    0 0 0 1px color-mix(in oklab, var(--ink) 6%, transparent);
-  font-size: 13px;
-  min-width: 240px;
-  opacity: 0;
-  z-index: 60;
-}
-
-.tipShow { opacity: 1; }
-
-.tipGood {
-  border-color: color-mix(in oklab, var(--pos) 72%, white);
-  box-shadow:
-    0 18px 48px rgba(0, 0, 0, 0.42),
-    0 0 0 4px color-mix(in oklab, var(--pos) 48%, transparent);
-}
-
-.tipBad {
-  border-color: color-mix(in oklab, var(--neg) 78%, white);
-  box-shadow:
-    0 18px 48px rgba(0, 0, 0, 0.42),
-    0 0 0 4px color-mix(in oklab, var(--neg) 48%, transparent);
-}
-
-.tipTitle {
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: -0.01em;
-  margin-bottom: 10px;
-  color: var(--ink);
-}
-
-.tipRow { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; padding: 4px 0; }
-.tipRow span:first-child { color: var(--muted); opacity: 1; font-weight: 600; }
-.tipRow b { font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 700; color: var(--ink); }
-
-.tipNet {
-  margin: 0 0 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: color-mix(in oklab, var(--hover) 55%, transparent);
-}
-
-.tipNet b { font-size: 18px; font-weight: 700; }
-
-.tipGood .tipNet { background: color-mix(in oklab, var(--pos) 34%, var(--card)); }
-.tipBad .tipNet { background: color-mix(in oklab, var(--neg) 34%, var(--card)); }
-
-:global(.dark) .tip .pos {
-  color: color-mix(in oklab, var(--pos) 88%, white);
-}
-
-:global(.dark) .tip .neg {
-  color: color-mix(in oklab, var(--neg) 86%, white);
-}
-
-.bar { cursor: pointer; }
-.bar:hover .fill { opacity: 0.85; }
-
 .cardHead {
   display: flex;
   justify-content: space-between;
@@ -1748,8 +1667,344 @@
 .holidayName { min-width: 260px; }
 
 @media (max-width: 800px) {
-  .grid2 { grid-template-columns: 1fr; }
   .ycGrid { grid-template-columns: 1fr; }
   .kpiValue { font-size: 20px; }
   .card { padding: 14px; }
+}
+
+/* Redesigned ScopedTradesTable (unslop: quiet chrome, tabular alignment, sentence case) */
+.tradesCard {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--foreground) 4%, transparent);
+  overflow: hidden;
+  text-transform: none;
+}
+
+.tradesHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 72%, transparent);
+  background: color-mix(in oklab, var(--foreground) 1.5%, var(--card));
+}
+
+.tradesTitleRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tradesTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.tradesMeta {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tradesFilterGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid color-mix(in oklab, var(--line) 85%, transparent);
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--foreground) 3%, var(--card));
+}
+
+.tradesFilterBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tradesFilterBtn:hover {
+  color: var(--ink);
+}
+
+.tradesFilterBtn:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--brand) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.tradesFilterActive {
+  background: var(--card);
+  border-color: color-mix(in oklab, var(--line) 90%, transparent);
+  color: var(--ink);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+.tradesFilterActiveWin {
+  background: color-mix(in oklab, var(--pos) 12%, var(--card));
+  border-color: color-mix(in oklab, var(--pos) 28%, var(--line));
+  color: var(--pos);
+}
+
+.tradesFilterActiveLoss {
+  background: color-mix(in oklab, var(--neg) 12%, var(--card));
+  border-color: color-mix(in oklab, var(--neg) 28%, var(--line));
+  color: var(--neg);
+}
+
+.tradesFilterCount {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.tradesScroll {
+  overflow-x: auto;
+}
+
+.root table.tradesTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.root table.tradesTable th {
+  height: 40px;
+  padding: 8px 14px;
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
+  background: color-mix(in oklab, var(--foreground) 3.5%, var(--card));
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--muted);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.root table.tradesTable th:first-child,
+.root table.tradesTable td:first-child {
+  padding-left: 20px;
+}
+
+.root table.tradesTable th:last-child,
+.root table.tradesTable td:last-child {
+  padding-right: 20px;
+}
+
+.root table.tradesTable th:first-child { border-top-left-radius: 0; }
+.root table.tradesTable th:last-child { border-top-right-radius: 0; }
+
+.root table.tradesTable th.num,
+.root table.tradesTable td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.root table.tradesTable td {
+  padding: 11px 14px;
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 55%, transparent);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.root table.tradesTable tbody tr:hover td {
+  background: color-mix(in oklab, var(--foreground) 3%, transparent);
+}
+
+.root table.tradesTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tradesTicker {
+  font-weight: 650;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+
+.tradesCategory {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in oklab, var(--line) 75%, transparent);
+  background: color-mix(in oklab, var(--foreground) 3.5%, var(--card));
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.tradesCategoryOptions {
+  border-color: color-mix(in oklab, #0284c7 26%, var(--line));
+  background: color-mix(in oklab, #0284c7 9%, var(--card));
+  color: #0369a1;
+}
+
+:global(.dark) .tradesCategoryOptions {
+  color: #38bdf8;
+}
+
+.tradesDate {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tradesOpenBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in oklab, var(--line) 75%, transparent);
+  background: color-mix(in oklab, var(--foreground) 3%, var(--card));
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.tradesOpenDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--muted) 75%, transparent);
+}
+
+.tradesMuted {
+  color: var(--muted);
+}
+
+.tradesPnlValue {
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.tradesReturnPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tradesReturnPos {
+  background: color-mix(in oklab, var(--pos) 11%, var(--card));
+  color: var(--pos);
+}
+
+.tradesReturnNeg {
+  background: color-mix(in oklab, var(--neg) 11%, var(--card));
+  color: var(--neg);
+}
+
+.tradesEmpty {
+  padding: 40px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.tradesFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
+  background: color-mix(in oklab, var(--foreground) 2%, var(--card));
+}
+
+.tradesFooterRange {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tradesPager {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tradesPagerCount {
+  min-width: 68px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tradesPagerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid color-mix(in oklab, var(--line) 85%, transparent);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tradesPagerBtn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--foreground) 5%, var(--card));
+}
+
+.tradesPagerBtn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .tradesHead,
+  .tradesFooter {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .root table.tradesTable th:first-child,
+  .root table.tradesTable td:first-child {
+    padding-left: 16px;
+  }
+
+  .root table.tradesTable th:last-child,
+  .root table.tradesTable td:last-child {
+    padding-right: 16px;
+  }
 }

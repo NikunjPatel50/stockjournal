@@ -211,7 +211,7 @@ export function MonthlyPerformanceCard({
     granularity === "daily" ? 8 : granularity === "weekly" ? 20 : 36;
 
   return (
-    <Card className="h-full border-border bg-card shadow-none">
+    <Card className="h-full min-w-0 rounded-2xl border-border bg-card shadow-none">
       <CardHeader className="border-b border-border py-3 pb-3 @max-[520px]/card-header:grid-cols-1 @max-[520px]/card-header:gap-3">
         <CardTitle className="text-base font-semibold">
           {GRANULARITY_TITLE[granularity]}
@@ -261,6 +261,25 @@ export function MonthlyPerformanceCard({
         </CardAction>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-4 pt-4">
+        {display ? (
+          <div className="shrink-0 border-l-2 border-primary/50 pl-3">
+            <p className="text-xs text-muted-foreground">{display.monthTitle}</p>
+            <p
+              className={cn(
+                "mt-1 text-3xl font-semibold",
+                NUMERIC_CLASS,
+                displayUp && "text-emerald-600 dark:text-emerald-400",
+                displayDown && "text-rose-600 dark:text-rose-400",
+                !displayUp && !displayDown && "text-foreground"
+              )}
+            >
+              {formatSignedMoney(display.monthPnl, currency)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {formatSignedPercent(display.returnPct, 2)} return
+            </p>
+          </div>
+        ) : null}
         {periods.length === 0 ? (
           <div className="flex min-h-[200px] flex-1 items-center justify-center rounded-lg border border-dashed border-border bg-muted/10 px-4 text-center text-sm text-muted-foreground">
             No closed trades in the selected year for this view.
@@ -322,25 +341,6 @@ export function MonthlyPerformanceCard({
         </ChartContainer>
         )}
 
-        {display ? (
-          <div className="shrink-0 rounded-lg border-2 border-border/70 bg-muted/20 px-4 py-3 text-center">
-            <p className="text-xs text-muted-foreground">{display.monthTitle}</p>
-            <p
-              className={cn(
-                "mt-1 text-2xl font-semibold",
-                NUMERIC_CLASS,
-                displayUp && "text-emerald-600 dark:text-emerald-400",
-                displayDown && "text-rose-600 dark:text-rose-400",
-                !displayUp && !displayDown && "text-foreground"
-              )}
-            >
-              {formatSignedMoney(display.monthPnl, currency)}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {formatSignedPercent(display.returnPct, 2)} return
-            </p>
-          </div>
-        ) : null}
       </CardContent>
     </Card>
   );

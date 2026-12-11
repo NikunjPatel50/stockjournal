@@ -41,9 +41,9 @@ type PortfolioOverviewCardProps = {
 };
 
 const METRICS: { value: PortfolioMetric; label: string; color: string }[] = [
-  { value: "portfolio", label: "Portfolio", color: "#6366f1" },
-  { value: "invested", label: "Invested", color: "#6366f1" },
-  { value: "pnl", label: "Total P&L", color: "#10b981" },
+  { value: "portfolio", label: "Portfolio", color: "#159679" },
+  { value: "invested", label: "Invested", color: "#7292ab" },
+  { value: "pnl", label: "Total P&L", color: "#bd8840" },
 ];
 
 function paddedDomain(values: number[]): [number, number] {
@@ -146,8 +146,9 @@ export const PortfolioOverviewCard = memo(function PortfolioOverviewCard({
     "1Y";
 
   return (
-    <div className="cv-section overflow-hidden rounded-2xl border-2 border-border bg-card text-foreground shadow-sm">
-      <div className="flex flex-col gap-5 p-5 sm:p-6">
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card text-foreground">
+      <div className="flex flex-col gap-5 p-4 sm:p-6">
+        <h2 className="text-xl font-semibold tracking-tight">Portfolio history</h2>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -155,6 +156,7 @@ export const PortfolioOverviewCard = memo(function PortfolioOverviewCard({
                 <button
                   key={item.value}
                   type="button"
+                  aria-pressed={metric === item.value}
                   onClick={() => setMetric(item.value)}
                   className={cn(
                     "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium transition-colors",
@@ -175,7 +177,7 @@ export const PortfolioOverviewCard = memo(function PortfolioOverviewCard({
             <div>
               <p className="text-sm text-muted-foreground">
                 {metric === "portfolio"
-                  ? "Current"
+                  ? "Portfolio value"
                   : metric === "invested"
                     ? "Invested"
                     : "Total P&L"}
@@ -223,7 +225,7 @@ export const PortfolioOverviewCard = memo(function PortfolioOverviewCard({
 
           <div className="w-full min-w-0 lg:w-auto lg:max-w-none">
             {periodEnd ? (
-              <div className="grid min-w-0 w-full grid-cols-2 gap-px overflow-hidden rounded-xl border-2 border-border bg-border/70 sm:min-w-[12rem]">
+              <div className="grid min-w-0 w-full grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border/70 sm:min-w-[12rem]">
                 <div className="min-w-0 bg-card px-3 py-3 text-center sm:px-4">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                     Invested

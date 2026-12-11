@@ -19,7 +19,6 @@ import type {
 } from "@/lib/trade-pnl";
 import type { CurrencyCode } from "@/lib/settings";
 import { DEFAULT_CURRENCY } from "@/lib/settings";
-import { APP_CARD_GRID_SURFACE_CLASS } from "@/lib/app-shell";
 import { cn, NUMERIC_DISPLAY_CLASS } from "@/lib/utils";
 
 interface JournalSummaryBarProps {
@@ -71,14 +70,14 @@ function MetricLabel({
   const displayLabel = labelShort ?? label;
 
   return (
-    <div className="flex min-w-0 items-center justify-center gap-1.5">
+    <div className="flex min-w-0 items-center gap-1.5">
       <span
         className={cn("size-1.5 shrink-0 rounded-full", toneDotClass(tone))}
         aria-hidden
       />
       <span
         className={cn(
-          "min-w-0 truncate text-center text-xs font-medium text-muted-foreground",
+          "min-w-0 text-left text-xs font-medium text-muted-foreground",
           labelClassName
         )}
       >
@@ -118,7 +117,7 @@ function HeroMetric({
   return (
     <div
       className={cn(
-        "flex h-auto min-h-0 min-w-0 flex-col items-center justify-center bg-card px-2.5 py-2.5 text-center sm:px-3 sm:py-2.5 lg:h-full",
+        "flex min-w-0 flex-col items-start px-2 py-2",
         className
       )}
     >
@@ -130,7 +129,7 @@ function HeroMetric({
       />
       <div
         className={cn(
-          "mt-1 flex min-w-0 flex-wrap items-baseline justify-center gap-x-1.5 font-semibold leading-none tracking-tight",
+          "mt-1.5 flex min-w-0 flex-wrap items-baseline justify-start gap-x-1.5 font-semibold leading-none tracking-tight",
           NUMERIC_DISPLAY_CLASS,
           valueTitle || valueFontHint
             ? valueFontClass(valueFontHint ?? valueTitle ?? "")
@@ -163,7 +162,7 @@ function RewardRiskCell({
   valueClassName?: string;
 }) {
   return (
-    <div className="flex min-h-0 flex-col items-center justify-center bg-card px-2 py-2 text-center sm:px-2.5 sm:py-2.5">
+    <div className="flex min-w-0 flex-col justify-center bg-card px-4 py-3">
       <MetricLabel
         label={label}
         labelShort={labelShort}
@@ -173,7 +172,7 @@ function RewardRiskCell({
       />
       <div
         className={cn(
-          "mt-1 min-w-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-lg font-semibold leading-none tracking-tight sm:text-xl",
+        "mt-1.5 min-w-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-lg font-semibold leading-none tracking-tight sm:text-xl",
           NUMERIC_DISPLAY_CLASS,
           valueClassName
         )}
@@ -270,9 +269,9 @@ function RewardRiskCard({
 
   return (
     <div
-      className="col-span-2 flex h-auto min-h-0 flex-col overflow-hidden bg-card lg:col-span-1 lg:col-start-5 lg:row-start-1 lg:row-span-2 lg:h-full"
+      className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card md:col-span-2 xl:col-span-1"
     >
-      <div className="shrink-0 border-b border-border/60 px-3 py-1.5 text-center sm:px-4 sm:py-2">
+      <div className="shrink-0 border-b border-border/60 bg-muted/25 px-4 py-3 [&_span]:text-sm">
         <MetricLabel
           label="Reward / Risk"
           labelShort="Reward / Risk"
@@ -283,7 +282,7 @@ function RewardRiskCard({
 
       <div
         className={cn(
-          "grid min-h-0 flex-1 gap-px bg-border/60",
+          "grid min-h-0 flex-1 gap-px bg-border/70",
           showLiveColumn ? "grid-cols-2 grid-rows-2" : "grid-cols-1 grid-rows-2"
         )}
       >
@@ -342,7 +341,7 @@ function SummarySection({
   return (
     <section className="min-w-0">
       <div className="mb-3 flex items-center gap-3">
-        <h3 className="shrink-0 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground/80 sm:text-sm">
+        <h3 className="shrink-0 text-lg font-semibold tracking-tight text-foreground">
           {title}
         </h3>
         <div className="h-px min-w-0 flex-1 bg-border/60" aria-hidden />
@@ -485,136 +484,133 @@ export const JournalSummaryBar = memo(function JournalSummaryBar({
   return (
     <div className="space-y-5">
       <SummarySection title="Performance">
-        <div
-          className={cn(
-            "grid min-w-0 grid-cols-2 gap-px lg:auto-rows-fr lg:grid-cols-5 lg:grid-rows-2 lg:items-stretch",
-            APP_CARD_GRID_SURFACE_CLASS
-          )}
-        >
-          <HeroMetric
-            className="lg:col-start-1 lg:row-start-1"
-            label="Daily P/L"
-            hint="Combined price change today across open positions vs prior close (or from entry on day one). Live during market hours, then locked at the close so yesterday never changes."
-            value={
-              <AnimatedValue
-                value={liveValue}
-                format={(amount) => formatCurrency(amount, displayCurrency)}
-                roll={false}
+        <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-[1.1fr_1fr_.9fr]">
+          <section className="min-w-0 rounded-2xl bg-[#27594e] text-white dark:bg-[#193f36] [&_.text-muted-foreground]:text-white/80 [&_.text-foreground]:text-white [&_.text-emerald-600]:text-emerald-200 [&_.text-rose-600]:text-rose-200 [&_button]:text-white/75 [&_button:hover]:text-foreground">
+            <h4 className="px-4 pt-4 text-sm font-semibold">Position P/L</h4>
+            <div className="grid grid-cols-2 gap-x-2 gap-y-1 p-2">
+              <HeroMetric
+                label="Total P/L"
+                hint="Net profit or loss for all trades in your current filter, including realized on closed trades plus live unrealized on open positions."
+                value={
+                  <AnimatedValue
+                    value={filteredValue}
+                    format={(amount) => formatCurrency(amount, displayCurrency)}
+                    roll={false}
+                  />
+                }
+                valueTitle={filteredValueTitle}
+                tone={totalTone}
               />
-            }
-            valueTitle={liveValueTitle}
-            tone={dailyTone}
-          />
-          <HeroMetric
-            className="lg:col-start-2 lg:row-start-1"
-            label="Total P/L"
-            hint="Net profit or loss for all trades in your current filter, including realized on closed trades plus live unrealized on open positions."
-            value={
-              <AnimatedValue
-                value={filteredValue}
-                format={(amount) => formatCurrency(amount, displayCurrency)}
-                roll={false}
+              <HeroMetric
+                label="Daily P/L"
+                hint="Combined price change today across open positions vs prior close (or from entry on day one). Live during market hours, then locked at the close so yesterday never changes."
+                value={
+                  <AnimatedValue
+                    value={liveValue}
+                    format={(amount) => formatCurrency(amount, displayCurrency)}
+                    roll={false}
+                  />
+                }
+                valueTitle={liveValueTitle}
+                tone={dailyTone}
               />
-            }
-            valueTitle={filteredValueTitle}
-            tone={totalTone}
-          />
-          <HeroMetric
-            className="lg:col-start-3 lg:row-start-1"
-            label="Win rate"
-            hint="Share of trades marked as wins out of all trades in your current filter."
-            value={
-              <AnimatedPercent
-                value={summary.winRate}
-                decimals={1}
-                signed={false}
-                roll={false}
+              <HeroMetric
+                label="Total invested"
+                hint="Total capital deployed in open positions (entry price × quantity)."
+                value={
+                  <AnimatedNumber
+                    value={summary.totalInvested}
+                    format={(amount) => formatMarketPrice(amount, displayCurrency)}
+                    roll={false}
+                  />
+                }
+                valueTitle={formatMarketPrice(summary.totalInvested, displayCurrency)}
+                tone="neutral"
               />
-            }
-            valueTitle={`${summary.winRate.toFixed(1)}%`}
-            tone={winRateTone}
-          />
-          <HeroMetric
-            className="lg:col-start-4 lg:row-start-1"
-            label="Accuracy %"
-            hint="Win rate among decided outcomes only: wins divided by wins plus losses, excluding open and breakeven trades."
-            value={
-              <AnimatedPercent
-                value={summary.accuracyPercent}
-                decimals={1}
-                signed={false}
-                roll={false}
+              <HeroMetric
+                label="Net P/L across open positions"
+                labelShort="Open net P&L"
+                hint="Sum of the Net P&L values shown for each row in the active trade log."
+                value={
+                  typeof openPnlValue === "number" ? (
+                    <AnimatedCurrency
+                      value={openPnlValue}
+                      currency={displayCurrency}
+                      roll={false}
+                    />
+                  ) : (
+                    openPnlValue
+                  )
+                }
+                valueTitle={openPnlValueTitle}
+                valueFontHint={
+                  typeof openPnlValue === "number"
+                    ? formatCurrency(openPnlValue, displayCurrency)
+                    : undefined
+                }
+                tone={openTone}
               />
-            }
-            valueTitle={`${summary.accuracyPercent.toFixed(1)}%`}
-            tone={accuracyTone}
-          />
-          <HeroMetric
-            className="lg:col-start-1 lg:row-start-2"
-            label="Total invested"
-            hint="Total capital deployed in open positions (entry price × quantity)."
-            value={
-              <AnimatedNumber
-                value={summary.totalInvested}
-                format={(amount) => formatMarketPrice(amount, displayCurrency)}
-                roll={false}
+            </div>
+          </section>
+          <section className="min-w-0 rounded-2xl border border-border bg-card">
+            <h4 className="px-4 pt-4 text-sm font-semibold">Trade outcomes</h4>
+            <div className="grid grid-cols-2 gap-x-2 gap-y-1 p-2">
+              <HeroMetric
+                label="Win rate"
+                hint="Share of trades marked as wins out of all trades in your current filter."
+                value={
+                  <AnimatedPercent
+                    value={summary.winRate}
+                    decimals={1}
+                    signed={false}
+                    roll={false}
+                  />
+                }
+                valueTitle={`${summary.winRate.toFixed(1)}%`}
+                tone={winRateTone}
               />
-            }
-            valueTitle={formatMarketPrice(summary.totalInvested, displayCurrency)}
-            tone="neutral"
-          />
-          <HeroMetric
-            className="lg:col-start-2 lg:row-start-2"
-            label="Net P/L across open positions"
-            labelShort="Open net P&L"
-            hint="Sum of the Net P&L values shown for each row in the active trade log."
-            value={
-              typeof openPnlValue === "number" ? (
-                <AnimatedCurrency
-                  value={openPnlValue}
-                  currency={displayCurrency}
-                  roll={false}
-                />
-              ) : (
-                openPnlValue
-              )
-            }
-            valueTitle={openPnlValueTitle}
-            valueFontHint={
-              typeof openPnlValue === "number"
-                ? formatCurrency(openPnlValue, displayCurrency)
-                : undefined
-            }
-            tone={openTone}
-          />
-          <HeroMetric
-            className="lg:col-start-3 lg:row-start-2"
-            label="Total win"
-            hint="Sum of all positive P&L from winning trades in your current filter."
-            value={
-              <AnimatedNumber
-                value={summary.totalWin}
-                format={(amount) => formatCurrency(amount, displayCurrency)}
-                roll={false}
+              <HeroMetric
+                label="Accuracy %"
+                hint="Win rate among decided outcomes only: wins divided by wins plus losses, excluding open and breakeven trades."
+                value={
+                  <AnimatedPercent
+                    value={summary.accuracyPercent}
+                    decimals={1}
+                    signed={false}
+                    roll={false}
+                  />
+                }
+                valueTitle={`${summary.accuracyPercent.toFixed(1)}%`}
+                tone={accuracyTone}
               />
-            }
-            valueTitle={formatCurrency(summary.totalWin, displayCurrency)}
-            tone={summary.totalWin > 0 ? "profit" : "neutral"}
-          />
-          <HeroMetric
-            className="lg:col-start-4 lg:row-start-2"
-            label="Total loss"
-            hint="Sum of all losses from losing trades in your current filter, shown as a negative amount."
-            value={
-              <AnimatedNumber
-                value={-summary.totalLoss}
-                format={(amount) => formatCurrency(amount, displayCurrency)}
-                roll={false}
+              <HeroMetric
+                label="Total win"
+                hint="Sum of all positive P&L from winning trades in your current filter."
+                value={
+                  <AnimatedNumber
+                    value={summary.totalWin}
+                    format={(amount) => formatCurrency(amount, displayCurrency)}
+                    roll={false}
+                  />
+                }
+                valueTitle={formatCurrency(summary.totalWin, displayCurrency)}
+                tone={summary.totalWin > 0 ? "profit" : "neutral"}
               />
-            }
-            valueTitle={formatCurrency(-summary.totalLoss, displayCurrency)}
-            tone={summary.totalLoss > 0 ? "loss" : "neutral"}
-          />
+              <HeroMetric
+                label="Total loss"
+                hint="Sum of all losses from losing trades in your current filter, shown as a negative amount."
+                value={
+                  <AnimatedNumber
+                    value={-summary.totalLoss}
+                    format={(amount) => formatCurrency(amount, displayCurrency)}
+                    roll={false}
+                  />
+                }
+                valueTitle={formatCurrency(-summary.totalLoss, displayCurrency)}
+                tone={summary.totalLoss > 0 ? "loss" : "neutral"}
+              />
+            </div>
+          </section>
           <RewardRiskCard
             displayCurrency={displayCurrency}
             plannedTone={plannedTone}

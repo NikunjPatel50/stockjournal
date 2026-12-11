@@ -148,41 +148,46 @@ export default function DashboardPage() {
         title="Dashboard"
         onLogTrade={() => setModalOpen(true)}
       />
-      <KpiRibbon kpis={kpis} capitalBase={capitalBase} />
+      <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(17rem,1fr)]">
+        <PortfolioOverviewCard trades={trades} currency={currency} />
+        <aside className="flex min-w-0 flex-col rounded-2xl bg-[#27594e] px-5 py-6 text-white sm:px-6 dark:bg-[#193f36]" aria-labelledby="balances-title">
+          <h2 id="balances-title" className="mb-5 text-xl font-medium tracking-tight">Account snapshot</h2>
+          <PortfolioSummaryStrip trades={trades} currency={currency} filters={filters} />
+        </aside>
+      </div>
 
-      <PortfolioSummaryStrip
-        trades={trades}
-        currency={currency}
-        filters={filters}
-      />
+      <section aria-labelledby="trade-results" className="min-w-0 space-y-3">
+        <h2 id="trade-results" className="text-xl font-semibold tracking-tight">Trading results</h2>
+        <KpiRibbon kpis={kpis} capitalBase={capitalBase} />
+      </section>
 
-      <PortfolioOverviewCard trades={trades} currency={currency} />
-
-      <BenchmarkComparisonCard trades={trades} currency={currency} />
+      <section aria-labelledby="benchmark" className="min-w-0 space-y-3">
+        <h2 id="benchmark" className="text-xl font-semibold tracking-tight">Benchmark comparison</h2>
+        <BenchmarkComparisonCard trades={trades} currency={currency} />
+      </section>
 
       <LazySection minHeight="8rem">
         <TradePulseSection />
       </LazySection>
 
       <LazySection minHeight="12rem">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch">
-          <OvernightRiskCard
-            summary={overnightRisk}
-            currency={currency}
-            className="h-full"
-          />
-          <MonthlyPerformanceCard
-            trades={filtered}
-            startingEquity={capitalBase}
-          />
-        </div>
+        <section className="space-y-3" aria-labelledby="risk-review">
+          <h2 id="risk-review" className="text-xl font-semibold tracking-tight">Exposure and trade outcomes</h2>
+          <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <OvernightRiskCard summary={overnightRisk} currency={currency} className="rounded-2xl shadow-none ring-0" />
+            <PnlBreakdownCard trades={filtered} />
+          </div>
+        </section>
       </LazySection>
 
       <LazySection minHeight="16rem">
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-stretch">
-          <MainCharts equity={equity} weeklyPnl={weeklyPnl} />
-          <PnlBreakdownCard trades={filtered} />
-        </div>
+        <section className="space-y-3" aria-labelledby="performance-history">
+          <h2 id="performance-history" className="text-xl font-semibold tracking-tight">Performance history</h2>
+          <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <MainCharts equity={equity} weeklyPnl={weeklyPnl} />
+            <MonthlyPerformanceCard trades={filtered} startingEquity={capitalBase} />
+          </div>
+        </section>
       </LazySection>
 
       <LazySection minHeight="12rem">

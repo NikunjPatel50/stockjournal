@@ -85,7 +85,7 @@ function StrategyTagEditor({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card className="border-border bg-card">
         <CardHeader>
           <CardTitle>

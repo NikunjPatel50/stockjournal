@@ -28,9 +28,9 @@ type PortfolioSummaryStripProps = {
 };
 
 function pnlToneClass(value: number) {
-  if (value > 0) return "text-emerald-600 dark:text-emerald-400";
-  if (value < 0) return "text-rose-600 dark:text-rose-400";
-  return "text-foreground";
+  if (value > 0) return "text-emerald-300";
+  if (value < 0) return "text-rose-200";
+  return "text-white";
 }
 
 function SummaryCell({
@@ -45,11 +45,11 @@ function SummaryCell({
   valueClassName?: string;
 }) {
   return (
-    <div className="min-w-0 bg-card px-4 py-3 text-center sm:px-5 sm:py-4">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+      <p className="text-sm text-white/75">{label}</p>
       <p
         className={cn(
-          "mt-1 text-balance text-sm font-semibold sm:text-base sm:text-lg",
+          "ms-auto text-right text-base font-medium tabular-nums",
           valueClassName
         )}
         title={valueTitle}
@@ -147,7 +147,7 @@ export const PortfolioSummaryStrip = memo(function PortfolioSummaryStrip({
       : `${formatMoney(todayPnl, true, currency)} (${formatSignedPercent(todayPct, 2)})`;
 
   return (
-    <div className="grid gap-px overflow-hidden rounded-xl border-2 border-border bg-border/70 [grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))]">
+    <div className="flex flex-1 flex-col justify-between divide-y divide-white/15 border-y border-white/15">
       <SummaryCell
         label="Investment"
         value={
@@ -229,7 +229,7 @@ export const PortfolioSummaryStrip = memo(function PortfolioSummaryStrip({
         valueClassName={roi == null ? undefined : pnlToneClass(roi)}
       />
       <SummaryCell
-        label="Total Active Trades"
+        label="Active trades"
         value={String(activeTrades.length)}
       />
     </div>

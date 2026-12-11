@@ -9,7 +9,6 @@ import {
   type AnalyticsKpis,
 } from "@/lib/analytics";
 import { useJournalMarket } from "@/components/journal/journal-market-provider";
-import { APP_CARD_SURFACE_CLASS } from "@/lib/app-shell";
 import { cn, NUMERIC_DISPLAY_CLASS } from "@/lib/utils";
 
 interface KpiRibbonProps {
@@ -48,19 +47,16 @@ function InsightKpiCard({
 }) {
   return (
     <div
-      className={cn(
-        "flex min-h-[7.5rem] min-w-0 flex-col px-4 py-4 sm:min-h-[8.5rem]",
-        APP_CARD_SURFACE_CLASS
-      )}
+      className="flex min-w-0 flex-col bg-card p-4 sm:p-5"
     >
-      <div className="flex items-center justify-center gap-1">
+      <div className="flex items-center justify-between gap-1">
         <p className="text-sm font-medium text-foreground">{title}</p>
         <MetricHint title={title} hint={hint} size="md" />
       </div>
 
       <p
         className={cn(
-          "mt-3 text-balance text-center font-semibold text-foreground",
+          "mt-2 mb-3 break-words text-left font-semibold text-foreground",
           kpiValueFontClass(value),
           NUMERIC_DISPLAY_CLASS,
           valueClassName
@@ -107,7 +103,7 @@ export const KpiRibbon = memo(function KpiRibbon({
     kpis.losses > 0 ? kpis.totalLossAmount / kpis.losses : null;
 
   return (
-    <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
+    <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border grid-cols-1 sm:grid-cols-2 xl:grid-cols-5">
       <InsightKpiCard
         title="Net Realized P&L"
         hint="Total profit or loss from closed trades in the selected period, before fees unless recorded per trade."

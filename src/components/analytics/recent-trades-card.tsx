@@ -27,9 +27,9 @@ import { cn, NUMERIC_CLASS } from "@/lib/utils";
 const LIMIT = 6;
 
 const headClass =
-  "h-9 bg-muted/30 px-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground";
+  "h-10 bg-muted/40 px-4 text-xs font-medium text-muted-foreground";
 const numericHeadClass = cn(headClass, "text-right");
-const cellClass = "px-3 py-2.5 text-xs";
+const cellClass = "px-4 py-3 text-sm";
 const numericCellClass = cn(cellClass, "text-right", NUMERIC_CLASS);
 
 function formatPrice(value: number) {
@@ -82,11 +82,12 @@ export function RecentTradesCard({
   return (
     <DataPanel
       title="Recent trades"
+      className="rounded-2xl shadow-none ring-0 [&_header_h3]:text-base"
       subtitle="Most recently closed positions in the selected period"
       action={
         <Link
           href="/journal"
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/70 bg-muted/30 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted/60"
+          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary/10 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-primary/15"
         >
           Open journal
           <ArrowRight className="size-3" />
@@ -133,7 +134,7 @@ export function RecentTradesCard({
               const notes = trade.notes?.trim();
 
               return (
-                <TableRow key={trade.id} className="border-border/60">
+                <TableRow key={trade.id} className="border-border/60 even:bg-muted/15">
                   <TableCell
                     className={cn(cellClass, "text-muted-foreground")}
                   >

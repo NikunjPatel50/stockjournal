@@ -5,7 +5,6 @@ export const PUBLIC_PATHS = [
   "/preview",
   "/landing-capture",
   "/pricing",
-  "/roadmap",
   "/faq",
   "/login",
   "/robots.txt",

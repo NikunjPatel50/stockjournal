@@ -14,6 +14,9 @@ export function useOptimisticPathname(override?: string) {
     null
   );
 
+  // Discard the completed navigation so Back can return to its source route.
+  if (pending && pending.from !== pathname) setPending(null);
+
   const activePathname =
     pending && pending.from === pathname ? pending.href : pathname;
 

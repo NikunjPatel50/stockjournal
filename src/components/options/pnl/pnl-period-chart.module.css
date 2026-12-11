@@ -1,0 +1,211 @@
+.card {
+  container-type: inline-size;
+  align-self: start;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--foreground) 4%, transparent);
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.header p,
+.legend {
+  margin: 4px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.legend,
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.legend span { gap: 4px; }
+
+.legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--series);
+}
+
+.profit { --series: var(--profit); }
+.loss { --series: var(--loss); }
+.flat { --series: var(--card-foreground); }
+
+.chart {
+  --axis-width: 44px;
+  position: relative;
+  height: clamp(168px, 36cqi, 248px);
+  margin-inline-start: var(--axis-width);
+  margin-bottom: 36px;
+}
+
+.axis,
+.columns {
+  position: absolute;
+  inset: 0;
+}
+
+.gridLine,
+.zeroLine {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px dashed var(--border);
+}
+
+.zeroLine {
+  border-top: 1px solid color-mix(in oklab, var(--muted-foreground) 45%, var(--card));
+}
+
+.axis span {
+  position: absolute;
+  inset-inline-end: calc(100% + 8px);
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.columns { display: flex; }
+
+.column {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.column[data-inspected="true"] {
+  background: color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+
+.column:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.bar,
+.flatMark,
+.emptyMark {
+  position: absolute;
+  inset-inline: 0;
+  width: min(56%, 44px);
+  margin-inline: auto;
+  pointer-events: none;
+}
+
+.bar {
+  min-height: 1px;
+  border-radius: 4px 4px 0 0;
+  background: var(--series);
+}
+
+.bar.loss { border-radius: 0 0 4px 4px; }
+
+.flatMark,
+.emptyMark {
+  height: 2px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--muted-foreground);
+}
+
+.emptyMark {
+  width: 6px;
+  opacity: 0.5;
+}
+
+.label {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  padding: 8px 0 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 12px;
+}
+
+.column[data-inspected="true"] .label {
+  color: var(--card-foreground);
+  font-weight: 600;
+}
+
+.details,
+.empty {
+  min-height: 68px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--foreground) 2%, var(--card));
+  font-size: 12px;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.details dt { color: var(--muted-foreground); }
+
+.details dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.details .net {
+  color: var(--series);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  color: var(--muted-foreground);
+}
+
+@container (max-width: 360px) {
+  .chart { --axis-width: 32px; }
+  .axis span { inset-inline-end: calc(100% + 4px); }
+  .axis span,
+  .label { font-size: 10px; }
+  .details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .details,
+  .empty { min-height: 108px; }
+}
+
+@media (max-width: 640px) {
+  .card { padding: 12px; }
+}

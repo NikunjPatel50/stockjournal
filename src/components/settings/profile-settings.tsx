@@ -10,13 +10,11 @@ import {
   SettingsPanel,
   SettingsPanelFooter,
   SettingsPanelHero,
-  SettingsPanelIntro,
   SettingsSection,
 } from "@/components/settings/settings-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import {
   Select,
   SelectContent,
@@ -105,11 +103,6 @@ export function ProfileSettings() {
 
   return (
     <SettingsPanel>
-      <SettingsPanelIntro
-        title="Profile & account"
-        description="Trader identity and baseline account preferences used across the workspace."
-      />
-
       <SettingsPanelHero
         initials={initials}
         title={watchedName || settings.profile.fullName}
@@ -118,13 +111,13 @@ export function ProfileSettings() {
 
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className="flex min-h-0 flex-1 flex-col"
+        className="grid min-w-0 gap-4 lg:grid-cols-[1.5fr_1fr]"
       >
         <SettingsSection
           title="Identity"
           description="Shown in the header and on exported reports."
         >
-          <div className="grid max-w-2xl gap-5 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field id="fullName" label="Full name">
               <Input
                 id="fullName"
@@ -147,21 +140,19 @@ export function ProfileSettings() {
           </div>
         </SettingsSection>
 
-        <Separator className="bg-border" />
-
         <SettingsSection
           title="Account defaults"
           description="Default currency for prices, P&amp;L, and reports."
         >
-          <div className="grid max-w-2xl gap-5 sm:grid-cols-2">
-            <Field label="Default currency">
+          <div className="grid gap-4">
+            <Field id="profile-currency" label="Default currency">
               <Select
                 value={watchedCurrency}
                 onValueChange={(v) =>
                   v && form.setValue("currency", v as CurrencyCode)
                 }
               >
-                <SelectTrigger className="h-9 w-full border-border bg-background font-normal">
+                <SelectTrigger id="profile-currency" className="h-9 w-full border-border bg-background font-normal">
                   <span className="text-sm">{currencyLabel}</span>
                 </SelectTrigger>
                 <SelectContent>
@@ -177,7 +168,7 @@ export function ProfileSettings() {
         </SettingsSection>
 
         <SettingsPanelFooter hint="Avatar initials update automatically from your full name.">
-          <Button type="submit" size="sm" className="h-9 px-4">
+          <Button type="submit" size="sm" className="h-10 bg-[#27594e] px-5 text-white hover:bg-[#204c42]">
             Save profile
           </Button>
         </SettingsPanelFooter>

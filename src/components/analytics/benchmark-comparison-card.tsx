@@ -241,7 +241,7 @@ export const BenchmarkComparisonCard = memo(function BenchmarkComparisonCard({
   const behind = (summary.spread ?? 0) < 0;
 
   return (
-    <div className="cv-section overflow-hidden rounded-2xl border-2 border-border bg-card text-foreground shadow-sm">
+    <div className="cv-section overflow-hidden rounded-2xl border border-border bg-card text-foreground">
       <div className="flex flex-col gap-5 p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 space-y-3">

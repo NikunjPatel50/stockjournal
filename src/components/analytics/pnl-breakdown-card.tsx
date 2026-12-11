@@ -48,7 +48,7 @@ function OutcomeSpectrum({
   const netDown = netPnl < 0;
 
   return (
-    <div className="w-full space-y-2 rounded-lg border border-border bg-muted/15 p-3">
+    <div className="w-full space-y-3 pb-2">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className={cn("text-2xl font-bold leading-none text-foreground", NUMERIC_DISPLAY_CLASS)}>
@@ -76,7 +76,7 @@ function OutcomeSpectrum({
         </div>
       </div>
 
-      <div className="flex h-3.5 overflow-hidden rounded-full bg-muted/80 ring-1 ring-border/60">
+      <div className="flex h-2 overflow-hidden rounded-full bg-muted/80 ring-1 ring-border/60">
         {winShare > 0 ? (
           <div
             className="h-full bg-emerald-600 transition-[width] duration-300 dark:bg-emerald-500"
@@ -171,7 +171,7 @@ export function PnlBreakdownCard({ trades }: { trades: JournalTrade[] }) {
                 currency={activeCurrency}
               />
 
-              <ul className="grid gap-1.5 sm:grid-cols-2">
+              <ul className="divide-y divide-border/70 border-y border-border/70">
                 <LegendRow
                   color="bg-emerald-500"
                   label="Winners"
@@ -212,7 +212,7 @@ export function PnlBreakdownCard({ trades }: { trades: JournalTrade[] }) {
               </ul>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 border-t border-border pt-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3 pt-2">
               <FooterStat
                 label="Best trade"
                 value={formatMoney(stats.largestWin, true, activeCurrency)}
@@ -259,7 +259,7 @@ function LegendRow({
   barClass: string;
 }) {
   return (
-    <li className="rounded-md border border-border bg-muted/20 px-2 py-1.5">
+    <li className="grid grid-cols-1 items-center gap-x-5 gap-y-1 py-2 sm:grid-cols-2">
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
           <span className={cn("size-1.5 shrink-0 rounded-full", color)} />
@@ -302,11 +302,11 @@ function FooterStat({
   valueClass?: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/15 px-2 py-2 text-center">
+    <div className="border-l-2 border-border pl-3">
       <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
-      <div className="mt-1 flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-0">
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0">
         <p
           className={cn(
             "text-sm font-semibold leading-tight",

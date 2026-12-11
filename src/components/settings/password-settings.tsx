@@ -82,7 +82,7 @@ export function PasswordSettings() {
     isPasswordValid(newPassword) && newPassword === confirmPassword;
 
   return (
-    <Card className="border-border bg-card">
+    <Card className="w-full border-border bg-card">
       <CardHeader>
         <CardTitle>Password</CardTitle>
         <CardDescription>
@@ -117,7 +117,7 @@ export function PasswordSettings() {
         </>
       ) : (
         <form onSubmit={onSubmit}>
-          <CardContent className="space-y-4">
+          <CardContent className="max-w-2xl space-y-4">
             <p className="text-sm text-muted-foreground">
               Code sent to{" "}
               <span className="font-medium text-foreground">

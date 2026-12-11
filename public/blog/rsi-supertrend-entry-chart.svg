@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" role="img" aria-labelledby="title description">
+  <title id="title">RSI and Supertrend pullback entry</title>
+  <desc id="description">Candlesticks advance in an uptrend, pull back to a rising Supertrend line, and confirm a long entry as RSI recovers above 50.</desc>
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#171d24"/>
+      <stop offset="1" stop-color="#11161c"/>
+    </linearGradient>
+    <linearGradient id="trend" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#238b70"/>
+      <stop offset="1" stop-color="#5bd0a5"/>
+    </linearGradient>
+  </defs>
+  <rect width="1440" height="900" fill="#0c1014"/>
+  <rect x="38" y="36" width="1364" height="828" rx="24" fill="url(#panel)" stroke="#323a43" stroke-width="2"/>
+  <text x="92" y="100" fill="#ecf0f3" font-family="Inter,system-ui,sans-serif" font-size="26" font-weight="600">RSI + SUPERTREND</text>
+  <text x="92" y="135" fill="#88939f" font-family="Inter,system-ui,sans-serif" font-size="17">A pullback entry framework · Daily chart</text>
+  <rect x="1160" y="76" width="184" height="38" rx="19" fill="#202831" stroke="#39434d"/>
+  <circle cx="1181" cy="95" r="5" fill="#55c49a"/>
+  <text x="1197" y="101" fill="#b8c2cb" font-family="Inter,system-ui,sans-serif" font-size="14">Illustrative setup</text>
+  <g stroke="#28313a" stroke-width="1">
+    <path d="M134 204H1318M134 282H1318M134 360H1318M134 438H1318M134 516H1318"/>
+    <path d="M134 615H1318M134 680H1318M134 745H1318"/>
+  </g>
+  <g fill="#89949f" font-family="Inter,system-ui,sans-serif" font-size="14">
+    <text x="74" y="209">₹560</text><text x="74" y="287">₹540</text><text x="74" y="365">₹520</text><text x="74" y="443">₹500</text><text x="74" y="521">₹480</text>
+    <text x="91" y="636">70</text><text x="91" y="701">50</text><text x="91" y="766">30</text>
+    <text x="134" y="183" fill="#aab4bf" font-size="15">PRICE</text><text x="134" y="598" fill="#aab4bf" font-size="15">RSI · 14</text>
+  </g>
+  <path d="M134 680H1318" stroke="#66717e" stroke-dasharray="6 8" stroke-width="1.5"/>
+  <path d="M134 745H1318" stroke="#3b4652" stroke-dasharray="6 8"/>
+  <g stroke-linecap="round" stroke-linejoin="round" stroke-width="4">
+    <path d="M190 489L252 476L314 463L376 450L438 434L500 420L562 402L624 389L686 376L748 357L810 346L872 329L934 316L996 300L1058 281L1120 267L1182 248L1244 230L1306 214" fill="none" stroke="url(#trend)"/>
+  </g>
+  <g stroke-width="2">
+    <g stroke="#52c69a" fill="#52c69a"><path d="M210 426V490"/><rect x="199" y="441" width="22" height="34" rx="3"/></g>
+    <g stroke="#dc7477" fill="#dc7477"><path d="M272 404V468"/><rect x="261" y="423" width="22" height="28" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M334 390V459"/><rect x="323" y="401" width="22" height="43" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M396 366V433"/><rect x="385" y="379" width="22" height="37" rx="3"/></g>
+    <g stroke="#dc7477" fill="#dc7477"><path d="M458 354V415"/><rect x="447" y="373" width="22" height="28" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M520 340V416"/><rect x="509" y="352" width="22" height="47" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M582 313V375"/><rect x="571" y="328" width="22" height="34" rx="3"/></g>
+    <g stroke="#dc7477" fill="#dc7477"><path d="M644 301V365"/><rect x="633" y="320" width="22" height="28" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M706 288V356"/><rect x="695" y="301" width="22" height="42" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M768 266V323"/><rect x="757" y="277" width="22" height="32" rx="3"/></g>
+    <g stroke="#dc7477" fill="#dc7477"><path d="M830 249V319"/><rect x="819" y="269" width="22" height="32" rx="3"/></g>
+    <g stroke="#dc7477" fill="#dc7477"><path d="M892 276V350"/><rect x="881" y="291" width="22" height="38" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M954 289V360"/><rect x="943" y="304" width="22" height="37" rx="3"/></g>
+    <g stroke="#dc7477" fill="#dc7477"><path d="M1016 301V384"/><rect x="1005" y="319" width="22" height="42" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M1078 336V390"/><rect x="1067" y="349" width="22" height="28" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M1140 300V375"/><rect x="1129" y="314" width="22" height="46" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M1202 263V329"/><rect x="1191" y="278" width="22" height="38" rx="3"/></g>
+    <g stroke="#52c69a" fill="#52c69a"><path d="M1264 224V292"/><rect x="1253" y="240" width="22" height="38" rx="3"/></g>
+  </g>
+  <path d="M168 723C250 717 277 733 340 721S438 700 500 710S595 727 658 715S748 700 806 708S878 728 940 716S1030 694 1082 702S1175 716 1235 689S1280 670 1306 654" fill="none" stroke="#a990ef" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="1306" cy="654" r="6" fill="#a990ef"/>
+  <path d="M900 291V227H1045" fill="none" stroke="#e9bd6a" stroke-width="2"/>
+  <circle cx="900" cy="291" r="7" fill="#e9bd6a" stroke="#171d24" stroke-width="4"/>
+  <rect x="1045" y="194" width="248" height="66" rx="10" fill="#202831" stroke="#45515d"/>
+  <text x="1063" y="220" fill="#efca82" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="600">WAIT FOR CONFIRMATION</text>
+  <text x="1063" y="242" fill="#aeb8c2" font-family="Inter,system-ui,sans-serif" font-size="13">Close above pullback high</text>
+  <path d="M906 290L906 473L1036 473" fill="none" stroke="#e9bd6a" stroke-width="1.5"/>
+  <text x="1044" y="478" fill="#efca82" font-family="Inter,system-ui,sans-serif" font-size="14">Entry after trigger</text>
+  <path d="M600 393L600 535L796 535" fill="none" stroke="#55c49a" stroke-width="1.5"/>
+  <text x="808" y="540" fill="#69d4ab" font-family="Inter,system-ui,sans-serif" font-size="14">Rising Supertrend · trend context</text>
+  <path d="M1306 650L1306 567L1125 567" fill="none" stroke="#a990ef" stroke-width="1.5"/>
+  <text x="1008" y="562" fill="#c2b1f5" font-family="Inter,system-ui,sans-serif" font-size="14">RSI recovers above 50</text>
+  <text x="134" y="814" fill="#76818d" font-family="Inter,system-ui,sans-serif" font-size="13">Trend + pullback + momentum + price confirmation</text>
+  <text x="1318" y="814" text-anchor="end" fill="#76818d" font-family="Inter,system-ui,sans-serif" font-size="13">Illustrative example · indicators can fail</text>
+</svg>

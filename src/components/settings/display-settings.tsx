@@ -49,7 +49,7 @@ export function DisplaySettings() {
           Theme, accessibility palette, density, and default landing page
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="grid items-start gap-6 md:grid-cols-2">
         <div className="space-y-1.5">
           <Label>Theme</Label>
           <Select
@@ -138,7 +138,7 @@ export function DisplaySettings() {
           </Select>
         </div>
 
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-background/40 p-4">
+        <div className="md:col-span-2 flex items-center justify-between gap-4 rounded-lg border border-border bg-background/40 p-4">
           <div className="space-y-1">
             <Label htmlFor="allow-trade-sharing">Allow trade sharing</Label>
             <p className="text-xs text-muted-foreground">

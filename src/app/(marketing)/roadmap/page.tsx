@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { MarketingPageShell } from "@/components/marketing/marketing-page-shell";
 import { Section } from "@/components/marketing/kit";
 import { CTABanner } from "@/components/marketing/kit/cta-banner";
@@ -8,6 +9,8 @@ import { getSeoMetadata } from "@/lib/seo-pages";
 export const metadata: Metadata = getSeoMetadata("roadmap");
 
 export default function RoadmapPage() {
+  notFound();
+
   return (
     <MarketingPageShell breadcrumbs={[{ name: "Roadmap", path: "/roadmap" }]}>
       <Section>

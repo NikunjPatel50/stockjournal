@@ -299,7 +299,7 @@ export function MainCharts({ equity, weeklyPnl }: MainChartsProps) {
           onValueChange={setActiveTab}
           className="w-full"
         >
-          <TabsList variant="pill" className="mb-3 w-max max-w-full">
+          <TabsList className="mb-4 flex h-auto w-fit max-w-full flex-wrap rounded-lg bg-muted/60 p-1">
             <TabsTrigger value="weekly" className="after:hidden">
               Weekly P&L
             </TabsTrigger>

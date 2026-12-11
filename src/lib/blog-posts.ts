@@ -1,4 +1,4 @@
-import { FREE_OPTION_TRADING_JOURNAL_POST } from "@/lib/blog-posts/free-option-trading-journal";
+import { RSI_SUPERTREND_POST } from "@/lib/blog-posts/rsi-supertrend";
 import { RISK_REWARD_RATIO_POST } from "@/lib/blog-posts/risk-reward-ratio-swing-trading";
 import { SWING_TRADING_PSYCHOLOGY_POST } from "@/lib/blog-posts/swing-trading-psychology-journal";
 import { SWING_TRADING_WATCHLIST_POST } from "@/lib/blog-posts/swing-trading-watchlist";
@@ -49,7 +49,7 @@ export type BlogPost = {
 };
 
 export const BLOG_POSTS: BlogPost[] = [
-  FREE_OPTION_TRADING_JOURNAL_POST,
+  RSI_SUPERTREND_POST,
   WEEKLY_BREAKOUT_STRATEGY_POST,
   TRADING_JOURNAL_PDF_POST,
   WHAT_IS_SWING_TRADING_POST,

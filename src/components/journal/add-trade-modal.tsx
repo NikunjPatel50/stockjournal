@@ -11,6 +11,7 @@ import { SlideToClose } from "@/components/ui/slide-to-close";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -29,7 +30,6 @@ import { DateTimeField, formatDateTimeFieldValue } from "@/components/journal/da
 import { ChartScreenshotPreview } from "@/components/journal/chart-screenshot-preview";
 import { EarningsCheck } from "@/components/journal/earnings-check";
 import { PlannedRPreview } from "@/components/journal/planned-r-preview";
-import { SmartAtrLevels } from "@/components/journal/smart-atr-levels";
 import { SmartPositionSizer } from "@/components/journal/smart-position-sizer";
 import {
   TickerSearchInput,
@@ -63,7 +63,7 @@ import { cn } from "@/lib/utils";
 const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 
 const inputClass =
-  "h-9 rounded-lg border-border/80 bg-background text-sm shadow-none";
+  "h-10 rounded-lg border-border bg-background/65 text-sm shadow-none focus-visible:border-emerald-600";
 const numberInputClass = cn(
   inputClass,
   "font-mono tabular-nums [font-feature-settings:'tnum'_1,'lnum'_1]"
@@ -245,13 +245,13 @@ function FormCard({
   return (
     <section
       className={cn(
-        "min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card/50 shadow-sm ring-1 ring-border/30",
+        "min-w-0 rounded-xl border border-border/70 bg-card",
         className
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold tracking-tight text-foreground">
+          <h3 className="text-base font-semibold tracking-tight text-foreground">
             {title}
           </h3>
           {description ? (
@@ -749,27 +749,18 @@ export function AddTradeModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[min(92dvh,860px)] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-2xl border border-border/80 p-0 shadow-2xl sm:w-[min(94vw,56rem)] sm:max-w-[min(94vw,56rem)] lg:w-[min(94vw,72rem)] lg:max-w-[min(94vw,72rem)]">
-        <DialogHeader className="shrink-0 space-y-0 border-b border-border/80 bg-background px-4 py-4 text-left sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 pr-8">
+      <DialogContent className="flex max-h-[94dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl sm:max-w-[min(94vw,72rem)] motion-reduce:animate-none [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]:hover]:bg-white/15">
+        <DialogHeader className="shrink-0 bg-[#27594e] px-4 py-4 text-left text-white sm:px-6 dark:bg-[#193f36]">
+          <div className="flex items-center justify-between gap-3 pr-7">
             <div className="min-w-0">
-              <DialogTitle className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+              <DialogTitle className="text-xl font-semibold tracking-tight sm:text-2xl">
                 {initialTrade ? "Edit trade" : "Log new trade"}
               </DialogTitle>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                Capture setup, execution levels, and journal notes in one place.
-              </p>
+              <DialogDescription className="mt-1 text-sm text-white/80">
+                {tickerWatch || "Equity journal"} · {activeCurrency}
+              </DialogDescription>
             </div>
-            <span
-              className={cn(
-                "inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ring-1",
-                tradeStatus === "Active"
-                  ? "bg-amber-500/10 text-amber-800 ring-amber-500/25 dark:text-amber-300"
-                  : "bg-muted text-muted-foreground ring-border/80"
-              )}
-            >
-              {tradeStatus}
-            </span>
+            <span className="rounded-full border border-white/25 px-3 py-1 text-xs font-medium">{tradeStatus}</span>
           </div>
         </DialogHeader>
 
@@ -777,283 +768,258 @@ export function AddTradeModal({
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex-1 space-y-4 overflow-y-auto bg-muted/20 px-4 py-4 sm:space-y-5 sm:px-6 sm:py-5">
-            <FormCard
-              title="Instrument"
-              description="Symbol, exchange, and session timing"
-            >
-              <Controller
-                control={form.control}
-                name="ticker"
-                render={({ field, fieldState }) => (
-                  <Field label={TRADE_FIELD_LABELS.symbol} className="w-full min-w-0">
-                    <TickerSearchInput
-                      ref={tickerInputRef}
-                      value={field.value}
-                      onChange={field.onChange}
-                      onBlur={field.onBlur}
-                      listingMarket={listingMarket}
-                      error={fieldState.error?.message}
-                      className={cn(inputClass, "h-10 w-full text-base sm:text-sm")}
-                    />
-                  </Field>
-                )}
-              />
-              <EarningsCheck
-                ticker={tickerWatch}
-                listingMarket={listingMarket}
-                entryDate={entryDate}
-                currency={activeCurrency}
-              />
-              <div
-                className={cn(
-                  "grid grid-cols-1 items-end gap-3 sm:grid-cols-2",
-                  tradeStatus === "Active" ? "xl:grid-cols-5" : "xl:grid-cols-4"
-                )}
-              >
-                <Controller
-                  control={form.control}
-                  name="listingMarket"
-                  render={({ field }) => (
-                    <Field label={TRADE_FIELD_LABELS.exchange}>
-                      <Select
-                        value={field.value}
-                        onValueChange={(value) => {
-                          if (
-                            LISTING_MARKET_IDS.includes(value as ListingMarketId)
-                          ) {
-                            field.onChange(value);
-                          }
-                        }}
-                      >
-                        <SelectTrigger className={cn(inputClass, "w-full")}>
-                          <SelectValue placeholder="Select market" />
-                        </SelectTrigger>
-                        <SelectContent
-                          align="start"
-                          className="max-h-[min(20rem,70vh)]"
-                        >
-                          {EQUITY_LISTING_MARKETS.map((market) => (
-                            <SelectItem key={market.id} value={market.id}>
-                              {market.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name="status"
-                  render={({ field }) => (
-                    <Field label={TRADE_FIELD_LABELS.tradeStatus}>
-                      <Select
-                        value={field.value}
-                        onValueChange={(value) => {
-                          if (value !== "Closed" && value !== "Active") return;
-                          const previous = field.value;
-                          field.onChange(value);
-                          if (value === "Active") {
-                            exitSnapshotGen.current += 1;
-                            form.setValue("exitPrice", "");
-                            form.setValue(
-                              "exitDate",
-                              form.getValues("entryDate")
-                            );
-                            return;
-                          }
-                          if (previous === "Closed") return;
-                          const generation = ++exitSnapshotGen.current;
-                          void fillExitPriceFromLiveQuote(generation);
-                        }}
-                      >
-                        <SelectTrigger className={cn(inputClass, "w-full")}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Closed">Closed</SelectItem>
-                          <SelectItem value="Active">Active</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name="entryDate"
-                  render={({ field }) => (
-                    <DateTimeField
-                      label={TRADE_FIELD_LABELS.entryDate}
-                      value={field.value}
-                      onChange={field.onChange}
-                    />
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name="exitDate"
-                  render={({ field }) => (
-                    <DateTimeField
-                      label={TRADE_FIELD_LABELS.exitDate}
-                      value={field.value}
-                      onChange={field.onChange}
-                      disabled={exitFieldsDisabled}
-                    />
-                  )}
-                />
-                {tradeStatus === "Active" ? (
-                  <Field label="Close trade">
-                    <SlideToClose
-                      disabled={closingTrade}
-                      onComplete={() => closeTradeAtMarket()}
-                    />
-                  </Field>
-                ) : null}
-              </div>
-            </FormCard>
-
-            <div className="grid min-w-0 gap-4 xl:grid-cols-2 xl:gap-5">
-              <FormCard
-                title="Execution & risk"
-                description="Prices, size, and planned reward-to-risk"
-              >
-                <div className="flex min-w-0 flex-wrap items-start gap-1.5 sm:gap-2">
-                    <SmartPositionSizer
-                      entryPrice={entryPriceWatch}
-                      direction={tradeMeta.direction}
-                      defaultCapital={defaultCapital}
-                      defaultRiskReward={settings.stocks.risk.defaultRiskReward}
-                      onApply={(result) => {
-                        queueMicrotask(() => {
-                          form.setValue("entryPrice", result.entryPrice, {
-                            shouldValidate: true,
-                          });
-                          form.setValue("quantity", result.quantity, {
-                            shouldValidate: true,
-                          });
-                          form.setValue("stopLoss", result.stopLoss, {
-                            shouldValidate: true,
-                          });
-                          form.setValue("profitTarget", result.profitTarget, {
-                            shouldValidate: true,
-                          });
-                        });
-                      }}
-                    />
-                    <SmartAtrLevels
-                      ticker={tickerWatch}
-                      listingMarket={listingMarket}
-                      entryDate={entryDate}
-                      entryPrice={entryPriceWatch}
-                      direction={tradeMeta.direction}
-                      onBeforeOpen={async () => {
-                        await tickerInputRef.current?.commit();
-                        return form.getValues("ticker");
-                      }}
-                      onApply={(result) => {
-                        queueMicrotask(() => {
-                          form.setValue("entryPrice", result.entryPrice, {
-                            shouldValidate: true,
-                          });
-                          form.setValue("stopLoss", result.stopLoss, {
-                            shouldValidate: true,
-                          });
-                          form.setValue("profitTarget", result.profitTarget, {
-                            shouldValidate: true,
-                          });
-                        });
-                      }}
-                    />
-                </div>
-
-                {tradeMeta.strategy || tradeMeta.tags.length > 0 ? (
-                  <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                      Applied context
-                    </p>
-                    <p className="mt-1 font-mono text-[11px] text-foreground/90">
-                      {tradeMeta.strategy ? (
-                        <span>Strategy: {tradeMeta.strategy}</span>
-                      ) : null}
-                      {tradeMeta.strategy && tradeMeta.tags.length > 0 ? " · " : null}
-                      {tradeMeta.tags.length > 0 ? (
-                        <span>Tags: {tradeMeta.tags.join(", ")}</span>
-                      ) : null}
-                    </p>
-                  </div>
-                ) : null}
-
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <PriceField label={TRADE_FIELD_LABELS.entryPrice}>
-                    <Input
-                      type="number"
-                      step="any"
-                      className={numberInputClass}
-                      {...form.register("entryPrice")}
-                    />
-                  </PriceField>
-                  <PriceField label={TRADE_FIELD_LABELS.stopLoss} tone="stop">
-                    <Input
-                      type="number"
-                      step="any"
-                      className={cn(
-                        numberInputClass,
-                        "border-rose-500/25 focus-visible:ring-rose-500/30"
-                      )}
-                      {...form.register("stopLoss")}
-                    />
-                  </PriceField>
-                  <PriceField
-                    label={TRADE_FIELD_LABELS.targetPrice}
-                    tone="target"
-                    className="col-span-2 sm:col-span-1"
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background p-3 sm:p-5 [&_label]:normal-case [&_label]:tracking-normal [&_label]:text-xs">
+            <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-start">
+              <div className="grid min-w-0 gap-4">
+                <FormCard
+                  title="Instrument"
+                  description="Symbol, exchange, and session timing"
+                >
+                  <Controller
+                    control={form.control}
+                    name="ticker"
+                    render={({ field, fieldState }) => (
+                      <Field label={TRADE_FIELD_LABELS.symbol} className="w-full min-w-0">
+                        <TickerSearchInput
+                          ref={tickerInputRef}
+                          value={field.value}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          listingMarket={listingMarket}
+                          error={fieldState.error?.message}
+                          className={cn(inputClass, "h-10 w-full text-base sm:text-sm")}
+                        />
+                      </Field>
+                    )}
+                  />
+                  <EarningsCheck
+                    ticker={tickerWatch}
+                    listingMarket={listingMarket}
+                    entryDate={entryDate}
+                    currency={activeCurrency}
+                  />
+                  <div
+                    className="grid grid-cols-1 items-end gap-x-4 gap-y-3 sm:grid-cols-2"
                   >
-                    <Input
-                      type="number"
-                      step="any"
-                      className={cn(
-                        numberInputClass,
-                        "border-emerald-500/25 focus-visible:ring-emerald-500/30"
+                    <Controller
+                      control={form.control}
+                      name="listingMarket"
+                      render={({ field }) => (
+                        <Field label={TRADE_FIELD_LABELS.exchange}>
+                          <Select
+                            value={field.value}
+                            onValueChange={(value) => {
+                              if (
+                                LISTING_MARKET_IDS.includes(value as ListingMarketId)
+                              ) {
+                                field.onChange(value);
+                              }
+                            }}
+                          >
+                            <SelectTrigger className={cn(inputClass, "w-full")}>
+                              <SelectValue placeholder="Select market" />
+                            </SelectTrigger>
+                            <SelectContent
+                              align="start"
+                              className="max-h-[min(20rem,70vh)]"
+                            >
+                              {EQUITY_LISTING_MARKETS.map((market) => (
+                                <SelectItem key={market.id} value={market.id}>
+                                  {market.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </Field>
                       )}
-                      {...form.register("profitTarget")}
                     />
-                  </PriceField>
-                  <PriceField label={TRADE_FIELD_LABELS.exitPrice}>
-                    <Input
-                      type="number"
-                      step="any"
-                      disabled={exitFieldsDisabled}
-                      className={cn(
-                        numberInputClass,
-                        exitFieldsDisabled && "cursor-not-allowed opacity-60"
+                    <Controller
+                      control={form.control}
+                      name="status"
+                      render={({ field }) => (
+                        <Field label={TRADE_FIELD_LABELS.tradeStatus}>
+                          <Select
+                            value={field.value}
+                            onValueChange={(value) => {
+                              if (value !== "Closed" && value !== "Active") return;
+                              const previous = field.value;
+                              field.onChange(value);
+                              if (value === "Active") {
+                                exitSnapshotGen.current += 1;
+                                form.setValue("exitPrice", "");
+                                form.setValue(
+                                  "exitDate",
+                                  form.getValues("entryDate")
+                                );
+                                return;
+                              }
+                              if (previous === "Closed") return;
+                              const generation = ++exitSnapshotGen.current;
+                              void fillExitPriceFromLiveQuote(generation);
+                            }}
+                          >
+                            <SelectTrigger className={cn(inputClass, "w-full")}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Closed">Closed</SelectItem>
+                              <SelectItem value="Active">Active</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </Field>
                       )}
-                      {...form.register("exitPrice")}
                     />
-                  </PriceField>
-                  <PriceField label={TRADE_FIELD_LABELS.quantity}>
-                    <Input
-                      type="number"
-                      step="any"
-                      className={numberInputClass}
-                      {...form.register("quantity")}
+                    <Controller
+                      control={form.control}
+                      name="entryDate"
+                      render={({ field }) => (
+                        <DateTimeField
+                          label={TRADE_FIELD_LABELS.entryDate}
+                          value={field.value}
+                          onChange={field.onChange}
+                        />
+                      )}
                     />
-                  </PriceField>
-                </div>
+                    <Controller
+                      control={form.control}
+                      name="exitDate"
+                      render={({ field }) => (
+                        <DateTimeField
+                          label={TRADE_FIELD_LABELS.exitDate}
+                          value={field.value}
+                          onChange={field.onChange}
+                          disabled={exitFieldsDisabled}
+                        />
+                      )}
+                    />
+                    {tradeStatus === "Active" ? (
+                      <Field label="Close trade">
+                        <SlideToClose
+                          disabled={closingTrade}
+                          onComplete={() => closeTradeAtMarket()}
+                        />
+                      </Field>
+                    ) : null}
+                  </div>
+                </FormCard>
 
-                <PlannedRPreview
-                  entryPrice={entryPriceWatch ?? ""}
-                  stopLoss={stopLossWatch ?? ""}
-                  profitTarget={profitTargetWatch ?? ""}
-                  quantity={quantityWatch ?? ""}
-                  direction={tradeMeta.direction}
-                />
-              </FormCard>
+                <FormCard
+                  title="Execution & risk"
+                  description="Prices, size, and planned reward-to-risk"
+                >
+                  <div className="flex min-w-0 flex-wrap items-start gap-1.5 sm:gap-2">
+                      <SmartPositionSizer
+                        entryPrice={entryPriceWatch}
+                        direction={tradeMeta.direction}
+                        defaultCapital={defaultCapital}
+                        defaultRiskReward={settings.stocks.risk.defaultRiskReward}
+                        onApply={(result) => {
+                          queueMicrotask(() => {
+                            form.setValue("entryPrice", result.entryPrice, {
+                              shouldValidate: true,
+                            });
+                            form.setValue("quantity", result.quantity, {
+                              shouldValidate: true,
+                            });
+                            form.setValue("stopLoss", result.stopLoss, {
+                              shouldValidate: true,
+                            });
+                            form.setValue("profitTarget", result.profitTarget, {
+                              shouldValidate: true,
+                            });
+                          });
+                        }}
+                      />
+                  </div>
 
+                  {tradeMeta.strategy || tradeMeta.tags.length > 0 ? (
+                    <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                        Applied context
+                      </p>
+                      <p className="mt-1 font-mono text-[11px] text-foreground/90">
+                        {tradeMeta.strategy ? (
+                          <span>Strategy: {tradeMeta.strategy}</span>
+                        ) : null}
+                        {tradeMeta.strategy && tradeMeta.tags.length > 0 ? " · " : null}
+                        {tradeMeta.tags.length > 0 ? (
+                          <span>Tags: {tradeMeta.tags.join(", ")}</span>
+                        ) : null}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <PriceField label={TRADE_FIELD_LABELS.entryPrice}>
+                      <Input
+                        type="number"
+                        step="any"
+                        className={numberInputClass}
+                        {...form.register("entryPrice")}
+                      />
+                    </PriceField>
+                    <PriceField label={TRADE_FIELD_LABELS.stopLoss} tone="stop">
+                      <Input
+                        type="number"
+                        step="any"
+                        className={cn(
+                          numberInputClass,
+                          "border-rose-500/25 focus-visible:ring-rose-500/30"
+                        )}
+                        {...form.register("stopLoss")}
+                      />
+                    </PriceField>
+                    <PriceField
+                      label={TRADE_FIELD_LABELS.targetPrice}
+                      tone="target"
+                      className="col-span-2 sm:col-span-1"
+                    >
+                      <Input
+                        type="number"
+                        step="any"
+                        className={cn(
+                          numberInputClass,
+                          "border-emerald-500/25 focus-visible:ring-emerald-500/30"
+                        )}
+                        {...form.register("profitTarget")}
+                      />
+                    </PriceField>
+                    <PriceField label={TRADE_FIELD_LABELS.exitPrice}>
+                      <Input
+                        type="number"
+                        step="any"
+                        disabled={exitFieldsDisabled}
+                        className={cn(
+                          numberInputClass,
+                          exitFieldsDisabled && "cursor-not-allowed opacity-60"
+                        )}
+                        {...form.register("exitPrice")}
+                      />
+                    </PriceField>
+                    <PriceField label={TRADE_FIELD_LABELS.quantity}>
+                      <Input
+                        type="number"
+                        step="any"
+                        className={numberInputClass}
+                        {...form.register("quantity")}
+                      />
+                    </PriceField>
+                  </div>
+
+                  <PlannedRPreview
+                    entryPrice={entryPriceWatch ?? ""}
+                    stopLoss={stopLossWatch ?? ""}
+                    profitTarget={profitTargetWatch ?? ""}
+                    quantity={quantityWatch ?? ""}
+                    direction={tradeMeta.direction}
+                  />
+                </FormCard>
+
+              </div>
               <FormCard
                 title="Journal"
                 description="Thesis, execution notes, and chart"
-                className="flex min-h-0 flex-col"
+                className="min-w-0 lg:sticky lg:top-0"
               >
                 <div className="grid min-h-0 gap-4 lg:grid-rows-[minmax(0,1fr)_auto]">
                   <Field label={TRADE_FIELD_LABELS.notes} className="min-h-0">
@@ -1087,7 +1053,7 @@ export function AddTradeModal({
                       onDragLeave={handleScreenshotDragLeave}
                       onDrop={handleScreenshotDrop}
                       className={cn(
-                        "rounded-lg border border-dashed border-border/80 bg-background/70 p-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
+                        "rounded-xl border border-dashed border-emerald-700/35 bg-emerald-500/5 p-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
                         screenshotDragActive &&
                           "border-foreground/25 bg-muted/40 ring-2 ring-ring/20"
                       )}
@@ -1116,7 +1082,7 @@ export function AddTradeModal({
                           </Button>
                         ) : null}
                       </div>
-                      <p className="mt-2 font-mono text-[10px] leading-snug text-muted-foreground">
+                      <p className="mt-2 text-xs leading-snug text-muted-foreground">
                         Drag, drop, or paste (⌘V) · PNG · 5 MB max
                       </p>
                       {uploadError ? (
@@ -1140,14 +1106,14 @@ export function AddTradeModal({
             </div>
 
             {Object.keys(form.formState.errors).length > 0 ? (
-              <p className="rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2.5 text-xs text-rose-700 dark:text-rose-300">
+              <p className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2.5 text-xs text-rose-700 dark:text-rose-300">
                 Check required fields and numeric values before saving.
               </p>
             ) : null}
           </div>
 
           <DialogFooter className="m-0 shrink-0 flex-col gap-3 rounded-none border-t border-border/80 bg-background px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               All prices in {activeCurrency}
             </p>
             <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -1161,7 +1127,7 @@ export function AddTradeModal({
               </Button>
               <Button
                 type="submit"
-                className="h-9 flex-1 rounded-lg bg-foreground px-5 text-xs text-background hover:bg-foreground/90 sm:flex-none"
+                className="h-9 flex-1 rounded-lg bg-[#27594e] px-5 text-sm text-white hover:bg-[#204b41] sm:flex-none"
               >
                 {initialTrade ? "Save changes" : "Save trade"}
               </Button>

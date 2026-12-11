@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -77,9 +76,11 @@ import {
   type PnlTrackerState,
 } from "@/lib/pnl-tracker";
 import { pnlTrackerFromDisplay, subscribeUserSettingsLive } from "@/lib/user-settings-live";
+import { TradingStyleAnalytics } from "./trading-style-analytics";
+import { PnlPeriodChart } from "./pnl-period-chart";
 import styles from "./pnl-tracker.module.css";
 
-type View = "summary" | "track" | "holidays";
+type View = "summary" | "track" | "analytics";
 type Nav = { month: number | null; week: string | null; date: string | null };
 type TradeOutcomeFilter = "all" | "win" | "loss";
 type SummaryDesk = "all" | PnlCategory;
@@ -91,31 +92,6 @@ const EMPTY_NAV: Nav = { month: null, week: null, date: null };
 
 function cx(...names: Array<string | false | null | undefined>) {
   return names.filter(Boolean).join(" ");
-}
-
-function formatChartAxisInr(value: number) {
-  if (value === 0) return "0";
-  const sign = value < 0 ? "−" : "";
-  const abs = Math.abs(value);
-  if (abs >= 100000) return `${sign}${(abs / 100000).toFixed(1)}L`;
-  if (abs >= 10000) return `${sign}${Math.round(abs / 1000)}k`;
-  if (abs >= 1000) return `${sign}${(abs / 1000).toFixed(1)}k`;
-  return `${sign}${Math.round(abs)}`;
-}
-
-function chartYAxisTicks(maxPos: number, maxNeg: number) {
-  const ticks = new Set<number>([0]);
-  if (maxPos > 0) {
-    ticks.add(maxPos);
-    const mid = maxPos / 2;
-    if (mid >= maxPos * 0.12) ticks.add(mid);
-  }
-  if (maxNeg > 0) {
-    ticks.add(-maxNeg);
-    const mid = -maxNeg / 2;
-    if (Math.abs(mid) >= maxNeg * 0.12) ticks.add(mid);
-  }
-  return [...ticks].sort((left, right) => left - right);
 }
 
 function tradeSignature(trade: PnlTrade) {
@@ -418,47 +394,6 @@ export function PnlTracker({ userId }: { userId: string }) {
   const [nav, setNav] = useState<Nav>(EMPTY_NAV);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [toast, setToast] = useState("");
-  const tipRef = useRef<HTMLDivElement>(null);
-  const showTip = useCallback((tip: {
-    x: number;
-    y: number;
-    title: string;
-    options: number;
-    equity: number;
-    total: number;
-    count: number;
-  } | null) => {
-    const node = tipRef.current;
-    if (!node) return;
-    if (!tip) {
-      node.classList.remove(styles.tipShow, styles.tipGood, styles.tipBad);
-      return;
-    }
-    node.style.transform = `translate3d(${tip.x}px, ${tip.y}px, 0)`;
-    node.classList.toggle(styles.tipGood, tip.count > 0 && tip.total >= 0);
-    node.classList.toggle(styles.tipBad, tip.count > 0 && tip.total < 0);
-    const title = node.querySelector<HTMLElement>("[data-tip-title]");
-    const net = node.querySelector<HTMLElement>("[data-tip-net]");
-    const options = node.querySelector<HTMLElement>("[data-tip-options]");
-    const equity = node.querySelector<HTMLElement>("[data-tip-equity]");
-    const count = node.querySelector<HTMLElement>("[data-tip-count]");
-    if (title) title.textContent = tip.title;
-    if (net) {
-      net.textContent = tip.count ? formatInr(tip.total) : "No trades";
-      net.className = tip.count ? styles[pnlClass(tip.total)] : "";
-    }
-    if (options) {
-      options.textContent = tip.count ? formatInr(tip.options) : "–";
-      options.className = styles[pnlClass(tip.options)];
-    }
-    if (equity) {
-      equity.textContent = tip.count ? formatInr(tip.equity) : "–";
-      equity.className = styles[pnlClass(tip.equity)];
-    }
-    if (count) count.textContent = String(tip.count);
-    node.classList.add(styles.tipShow);
-  }, []);
-
   const stateRef = useRef(state);
   const pushedSignatureRef = useRef("");
   const savingRef = useRef(false);
@@ -620,7 +555,6 @@ export function PnlTracker({ userId }: { userId: string }) {
             desk={summaryDesk}
             onDesk={setSummaryDesk}
             onYear={changeYear}
-            onTip={showTip}
           />
         ) : null}
         {view === "track" ? (
@@ -693,47 +627,46 @@ export function PnlTracker({ userId }: { userId: string }) {
             }}
           />
         ) : null}
-        {view === "holidays" ? (
-          <Holidays
-            holidays={state.holidays}
-            trades={state.trades}
-            onAdd={(holiday) => {
-              if (state.holidays.some((item) => item.date === holiday.date)) {
-                showToast("Already listed");
-                return;
-              }
-              const weekday = parseYmd(holiday.date).getDay();
-              if (weekday === 0 || weekday === 6) {
-                showToast("Weekends are already skipped");
-                return;
-              }
-              persist(
-                { ...state, holidays: [...state.holidays, holiday] },
-                "Holiday added"
-              );
-            }}
-            onRemove={(date) =>
-              persist(
-                { ...state, holidays: state.holidays.filter((item) => item.date !== date) },
-                "Holiday removed"
-              )
-            }
-            onReset={() => {
-              if (!window.confirm("Delete all trades? Export a CSV first to keep a copy.")) return;
-              persist({ ...state, trades: [] }, "All trades deleted");
-            }}
-          />
+        {view === "analytics" ? (
+          <div className="space-y-6">
+            <TradingStyleAnalytics trades={state.trades} year={year} />
+            <details>
+              <summary className="cursor-pointer text-sm font-medium text-muted-foreground">Calendar settings &amp; data tools</summary>
+              <Holidays
+                holidays={state.holidays}
+                trades={state.trades}
+                onAdd={(holiday) => {
+                  if (state.holidays.some((item) => item.date === holiday.date)) {
+                    showToast("Already listed");
+                    return;
+                  }
+                  const weekday = parseYmd(holiday.date).getDay();
+                  if (weekday === 0 || weekday === 6) {
+                    showToast("Weekends are already skipped");
+                    return;
+                  }
+                  persist(
+                    { ...state, holidays: [...state.holidays, holiday] },
+                    "Holiday added"
+                  );
+                }}
+                onRemove={(date) =>
+                  persist(
+                    { ...state, holidays: state.holidays.filter((item) => item.date !== date) },
+                    "Holiday removed"
+                  )
+                }
+                onReset={() => {
+                  if (!window.confirm("Delete all trades? Export a CSV first to keep a copy.")) return;
+                  persist({ ...state, trades: [] }, "All trades deleted");
+                }}
+              />
+            </details>
+          </div>
         ) : null}
       </main>
 
       <div className={cx(styles.toast, toast && styles.toastShow)}>{toast}</div>
-      <div ref={tipRef} className={styles.tip}>
-        <div className={styles.tipTitle} data-tip-title />
-        <div className={cx(styles.tipRow, styles.tipNet)}><span>Net P&L</span><b data-tip-net /></div>
-        <div className={styles.tipRow}><span>Options</span><b data-tip-options /></div>
-        <div className={styles.tipRow}><span>Equity</span><b data-tip-equity /></div>
-        <div className={styles.tipRow}><span>Trades</span><b data-tip-count /></div>
-      </div>
     </div>
       )}
     </div>
@@ -743,7 +676,7 @@ export function PnlTracker({ userId }: { userId: string }) {
 const SECTION_TABS = [
   ["summary", "Summary"],
   ["track", "Track Trades"],
-  ["holidays", "Holidays"],
+  ["analytics", "Analytics"],
 ] as const;
 
 function SectionTabs({ view, onView }: { view: View; onView: (view: View) => void }) {
@@ -751,7 +684,7 @@ function SectionTabs({ view, onView }: { view: View; onView: (view: View) => voi
     <Tabs
       value={view}
       onValueChange={(next) => {
-        if (next === "summary" || next === "track" || next === "holidays") onView(next);
+        if (next === "summary" || next === "track" || next === "analytics") onView(next);
       }}
       className="w-full min-w-0 max-w-lg flex-1"
     >
@@ -866,7 +799,6 @@ function Summary({
   desk,
   onDesk,
   onYear,
-  onTip,
 }: {
   year: number;
   days: string[];
@@ -876,15 +808,6 @@ function Summary({
   desk: SummaryDesk;
   onDesk: (desk: SummaryDesk) => void;
   onYear: (year: number) => void;
-  onTip: (tip: {
-    x: number;
-    y: number;
-    title: string;
-    options: number;
-    equity: number;
-    total: number;
-    count: number;
-  } | null) => void;
 }) {
   const [period, setPeriod] = useState<"year" | "month" | "week">("year");
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
@@ -1030,43 +953,6 @@ function Summary({
               days.filter((date) => Number(date.slice(5, 7)) === monthNumber)
             );
           });
-  const width = 640;
-  const height = 200;
-  const yAxisPad = 48;
-  const padRight = 16;
-  const plotLeft = yAxisPad;
-  const plotRight = width - padRight;
-  const plotWidth = plotRight - plotLeft;
-  const labelBand = 16;
-  const topPad = 8;
-  const plotBottom = height - labelBand;
-  const plotTop = topPad;
-  const plotHeight = plotBottom - plotTop;
-  const maxPos = Math.max(0, ...buckets.map((item) => Math.max(0, item.total)));
-  const maxNeg = Math.max(0, ...buckets.map((item) => Math.max(0, -item.total)));
-  let zeroY: number;
-  let posScale: number;
-  let negScale: number;
-  if (maxNeg <= 0) {
-    zeroY = plotBottom - 2;
-    posScale = (zeroY - plotTop) / Math.max(maxPos, 1);
-    negScale = 0;
-  } else if (maxPos <= 0) {
-    zeroY = plotTop + 2;
-    posScale = 0;
-    negScale = (plotBottom - zeroY) / Math.max(maxNeg, 1);
-  } else {
-    const negWeight = maxNeg / (maxPos + maxNeg);
-    const posRoom = plotHeight * (1 - negWeight) * 0.94;
-    const negRoom = plotHeight * negWeight * 0.94;
-    zeroY = plotTop + posRoom;
-    posScale = posRoom / maxPos;
-    negScale = negRoom / maxNeg;
-  }
-  const yAxisTicks = chartYAxisTicks(maxPos, maxNeg);
-  const pnlToPlotY = (value: number) =>
-    value >= 0 ? zeroY - value * posScale : zeroY + Math.abs(value) * negScale;
-  const barWidth = plotWidth / Math.max(buckets.length, 1);
   const periodLabel =
     period === "month"
       ? `${PNL_MONTHS[month - 1]} ${year}`
@@ -1201,105 +1087,13 @@ function Summary({
           tone={average ?? undefined}
         />
       </div>
-      <div className={cx(styles.grid2, styles.gridCharts)}>
-        <div className={styles.card}>
-          <h2>
-            {period === "week" ? "Daily" : period === "month" ? "Weekly" : "Monthly"} P&L <small>net, {deskLabel}</small>
-          </h2>
-          <svg
-            className={styles.chart}
-            viewBox={`0 0 ${width} ${height}`}
-            role="img"
-            aria-label="Monthly P&L chart"
-            onMouseLeave={() => onTip(null)}
-          >
-            <line x1={plotLeft} x2={plotRight} y1={zeroY} y2={zeroY} stroke="var(--line)" strokeWidth="1" />
-            {yAxisTicks.map((tick) => {
-              const y = pnlToPlotY(tick);
-              return (
-                <g key={tick}>
-                  <line
-                    x1={plotLeft}
-                    x2={plotRight}
-                    y1={y}
-                    y2={y}
-                    stroke="var(--line)"
-                    strokeWidth="1"
-                    opacity={tick === 0 ? 1 : 0.35}
-                  />
-                  <text
-                    x={plotLeft - 6}
-                    y={y}
-                    textAnchor="end"
-                    dominantBaseline="middle"
-                    fontSize="10"
-                    fill="var(--muted)"
-                  >
-                    {formatChartAxisInr(tick)}
-                  </text>
-                </g>
-              );
-            })}
-            {buckets.map((item, index) => {
-              const scaled =
-                item.count === 0
-                  ? 1
-                  : Math.abs(item.total) * (item.total >= 0 ? posScale : negScale);
-              const barHeight = Math.max(scaled, item.count ? 2 : 1);
-              const x = plotLeft + index * barWidth + barWidth * 0.22;
-              const y = item.total >= 0 ? zeroY - barHeight : zeroY;
-              return (
-                <g
-                  key={item.key}
-                  className={styles.bar}
-                  onMouseMove={(event) => {
-                    const tipWidth = 220;
-                    const tipHeight = 120;
-                    let left = event.clientX + 16;
-                    let top = event.clientY + 16;
-                    if (left + tipWidth > window.innerWidth - 8) left = event.clientX - tipWidth - 16;
-                    if (top + tipHeight > window.innerHeight - 8) top = event.clientY - tipHeight - 16;
-                    onTip({
-                      x: left,
-                      y: top,
-                      title: item.name,
-                      options: item.options,
-                      equity: item.equity,
-                      total: item.total,
-                      count: item.count,
-                    });
-                  }}
-                >
-                  <rect x={plotLeft + index * barWidth} y={plotTop} width={barWidth} height={plotHeight} fill="transparent" />
-                  <rect
-                    className={styles.fill}
-                    x={x}
-                    y={y}
-                    width={barWidth * 0.56}
-                    height={barHeight}
-                    rx={4}
-                    fill={item.count ? (item.total >= 0 ? "var(--pos)" : "var(--neg)") : "var(--line)"}
-                    opacity={item.count ? 1 : 0.5}
-                  />
-                  <text
-                    x={plotLeft + index * barWidth + barWidth / 2}
-                    y={height - 4}
-                    textAnchor="middle"
-                    dominantBaseline="auto"
-                    fontSize="11"
-                    fill="var(--muted)"
-                  >
-                    {item.label}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-          <div className={styles.legend}>
-            <span><i style={{ background: "var(--pos)" }} />Profit</span>
-            <span><i style={{ background: "var(--neg)" }} />Loss</span>
-          </div>
-        </div>
+      <div className={styles.gridCharts}>
+        <PnlPeriodChart
+          key={`${period}:${periodLabel}:${desk}`}
+          title={period === "week" ? "Daily P&L" : period === "month" ? "Weekly P&L" : "Monthly P&L"}
+          scope={`${deskLabel} · ${periodLabel}`}
+          buckets={buckets}
+        />
         <div className={styles.card}>
           <h2>{period === "week" ? "Day by day" : period === "month" ? "Week by week" : "Month by month"}</h2>
           <div className={styles.tableWrap}>
@@ -1394,6 +1188,17 @@ function scopedTradesForFilter(trades: PnlTrade[], outcome: TradeOutcomeFilter) 
   });
 }
 
+function formatSignedInr(value: number) {
+  if (value > 0) return `+${formatInr(value)}`;
+  return formatInr(value);
+}
+
+const OUTCOME_FILTERS: { value: TradeOutcomeFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "win", label: "Win" },
+  { value: "loss", label: "Loss" },
+];
+
 function ScopedTradesTable({
   year,
   holidays,
@@ -1411,9 +1216,14 @@ function ScopedTradesTable({
   const [outcome, setOutcome] = useState<TradeOutcomeFilter>("all");
   const [page, setPage] = useState(0);
 
-  useEffect(() => {
-    setPage(0);
-  }, [outcome, trades]);
+  const counts = useMemo(
+    () => ({
+      all: trades.length,
+      win: trades.filter((trade) => trade.pnl > 0).length,
+      loss: trades.filter((trade) => trade.pnl < 0).length,
+    }),
+    [trades]
+  );
 
   const matching = useMemo(() => scopedTradesForFilter(trades, outcome), [trades, outcome]);
   const pages = Math.max(1, Math.ceil(matching.length / TRADES_PAGE_SIZE));
@@ -1421,118 +1231,186 @@ function ScopedTradesTable({
   const visible = matching.slice(currentPage * TRADES_PAGE_SIZE, currentPage * TRADES_PAGE_SIZE + TRADES_PAGE_SIZE);
 
   return (
-    <div className={styles.card}>
-      <div className={styles.cardHead}>
-        <h2>
-          Trades <small>{periodLabel}</small>
-        </h2>
-        <div className={styles.tradesHeadTools}>
-          <PillSegment
-            variant="plain"
-            className={styles.tradesFilterSwitch}
-            layoutId="pnl-trades-outcome"
-            aria-label="Trade outcome"
-            value={outcome}
-            onValueChange={setOutcome}
-            options={[
-              { value: "all", label: "All" },
-              { value: "win", label: "Win" },
-              { value: "loss", label: "Loss", activeTone: "danger" },
-            ]}
-          />
+    <div className={styles.tradesCard}>
+      <div className={styles.tradesHead}>
+        <div className={styles.tradesTitleRow}>
+          <h2 className={styles.tradesTitle}>Trades</h2>
+          <span className={styles.tradesMeta}>
+            {periodLabel} · {matching.length} {matching.length === 1 ? "trade" : "trades"}
+          </span>
+        </div>
+        <div className={styles.tradesFilterGroup} role="group" aria-label="Trade outcome">
+          {OUTCOME_FILTERS.map((option) => {
+            const active = outcome === option.value;
+            const activeClass = active
+              ? option.value === "win"
+                ? styles.tradesFilterActiveWin
+                : option.value === "loss"
+                  ? styles.tradesFilterActiveLoss
+                  : styles.tradesFilterActive
+              : undefined;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setOutcome(option.value);
+                  setPage(0);
+                }}
+                className={cx(styles.tradesFilterBtn, activeClass)}
+              >
+                <span>{option.label}</span>
+                <span className={styles.tradesFilterCount}>{counts[option.value]}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
       {visible.length ? (
         <>
-          <div className={styles.tableWrap}>
-            <table>
+          <div className={styles.tradesScroll}>
+            <table className={styles.tradesTable}>
               <thead>
                 <tr>
-                  <th>Stock Name</th>
+                  <th>Stock</th>
+                  <th>Category</th>
                   <th>Entry date</th>
                   <th>Exit date</th>
-                  <th className={styles.num}>Days hold</th>
-                  <th>Category</th>
-                  <th className={styles.num}>P&amp;L</th>
+                  <th className={styles.num}>Hold</th>
                   <th className={styles.num}>Book / capital</th>
+                  <th className={styles.num}>P&amp;L</th>
                   <th className={styles.num}>Return</th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((trade) => {
+                  const open = isPnlTradeOpen(trade);
                   const book = equityLedger.get(trade.id);
                   const deployed = tradeDeployedCapital(trade);
                   const capitalCell =
                     trade.category === "equity"
                       ? book
                         ? formatInr(book.equityBefore)
-                        : "–"
+                        : "—"
                       : deployed
                         ? formatInr(deployed)
-                        : "–";
-                  const returnCell = tradeReturnDisplay(trade, equityLedger);
+                        : "—";
+                  const hold = tradeHoldDaysDisplay(trade, holidays);
+                  const holdLabel = hold === "–" ? "—" : `${hold}d`;
+                  const returnCell = open ? "—" : tradeReturnDisplay(trade, equityLedger);
+                  const hasReturnValue = !open && returnCell !== "–" && returnCell !== "—";
                   const returnTone =
-                    trade.category === "equity" ? trade.pnl : trade.capital ? trade.pnl : undefined;
+                    hasReturnValue && (trade.category === "equity" || trade.capital)
+                      ? trade.pnl > 0
+                        ? "pos"
+                        : trade.pnl < 0
+                          ? "neg"
+                          : null
+                      : null;
+
                   return (
-                  <tr key={trade.id}>
-                    <td>{trade.instrument}</td>
-                    <td>{tradeCalendarDate(trade.date)}</td>
-                    <td>
-                      {isPnlTradeOpen(trade)
-                        ? "–"
-                        : trade.exitDate
-                          ? tradeCalendarDate(trade.exitDate)
-                          : tradeCalendarDate(trade.date)}
-                    </td>
-                    <td className={styles.num}>{tradeHoldDaysDisplay(trade, holidays)}</td>
-                    <td>{trade.category === "options" ? "Options" : "Equity"}</td>
-                    <td className={cx(styles.num, styles[pnlClass(trade.pnl)])}>
-                      <strong>{formatInr(trade.pnl)}</strong>
-                    </td>
-                    <td className={styles.num}>{capitalCell}</td>
-                    <td className={cx(styles.num, returnTone != null ? styles[pnlClass(returnTone)] : undefined)}>
-                      {returnCell}
-                    </td>
-                  </tr>
+                    <tr key={trade.id}>
+                      <td>
+                        <span className={styles.tradesTicker}>{trade.instrument}</span>
+                      </td>
+                      <td>
+                        <span
+                          className={cx(
+                            styles.tradesCategory,
+                            trade.category === "options" && styles.tradesCategoryOptions
+                          )}
+                        >
+                          {trade.category === "options" ? "Options" : "Equity"}
+                        </span>
+                      </td>
+                      <td className={styles.tradesDate}>{tradeCalendarDate(trade.date)}</td>
+                      <td>
+                        {open ? (
+                          <span className={styles.tradesOpenBadge}>
+                            <span className={styles.tradesOpenDot} aria-hidden="true" />
+                            Open
+                          </span>
+                        ) : (
+                          <span className={styles.tradesDate}>
+                            {trade.exitDate
+                              ? tradeCalendarDate(trade.exitDate)
+                              : tradeCalendarDate(trade.date)}
+                          </span>
+                        )}
+                      </td>
+                      <td className={cx(styles.num, styles.tradesMuted)}>{holdLabel}</td>
+                      <td className={styles.num}>{capitalCell}</td>
+                      <td
+                        className={cx(
+                          styles.num,
+                          styles.tradesPnlValue,
+                          open || trade.pnl === 0
+                            ? styles.tradesMuted
+                            : trade.pnl > 0
+                              ? styles.pos
+                              : styles.neg
+                        )}
+                      >
+                        {open ? "—" : formatSignedInr(trade.pnl)}
+                      </td>
+                      <td className={styles.num}>
+                        {returnTone ? (
+                          <span
+                            className={cx(
+                              styles.tradesReturnPill,
+                              returnTone === "pos" ? styles.tradesReturnPos : styles.tradesReturnNeg
+                            )}
+                          >
+                            {returnCell}
+                          </span>
+                        ) : (
+                          <span className={styles.tradesMuted}>
+                            {returnCell === "–" ? "—" : returnCell}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
           {pages > 1 ? (
-            <div className={styles.tablePager}>
-              <span className={styles.tablePagerRange}>
-                {currentPage * TRADES_PAGE_SIZE + 1}–{Math.min(matching.length, (currentPage + 1) * TRADES_PAGE_SIZE)} of{" "}
+            <div className={styles.tradesFooter}>
+              <span className={styles.tradesFooterRange}>
+                Showing {currentPage * TRADES_PAGE_SIZE + 1}–
+                {Math.min(matching.length, (currentPage + 1) * TRADES_PAGE_SIZE)} of{" "}
                 {matching.length}
               </span>
-              <div className={styles.tablePagerControls}>
+              <div className={styles.tradesPager}>
                 <button
                   type="button"
-                  className={styles.tablePagerBtn}
+                  className={styles.tradesPagerBtn}
                   disabled={currentPage === 0}
                   aria-label="Previous page"
                   onClick={() => setPage((value) => Math.max(0, value - 1))}
                 >
-                  <ChevronLeft size={16} strokeWidth={2} />
+                  <ChevronLeft size={16} strokeWidth={1.75} />
                 </button>
-                <span className={styles.tablePagerCount}>
-                  {currentPage + 1} / {pages}
+                <span className={styles.tradesPagerCount}>
+                  Page {currentPage + 1} of {pages}
                 </span>
                 <button
                   type="button"
-                  className={styles.tablePagerBtn}
+                  className={styles.tradesPagerBtn}
                   disabled={currentPage >= pages - 1}
                   aria-label="Next page"
                   onClick={() => setPage((value) => Math.min(pages - 1, value + 1))}
                 >
-                  <ChevronRight size={16} strokeWidth={2} />
+                  <ChevronRight size={16} strokeWidth={1.75} />
                 </button>
               </div>
             </div>
           ) : null}
         </>
       ) : (
-        <div className={styles.empty}>
+        <div className={styles.tradesEmpty}>
           No{" "}
           {outcome === "all" ? "" : outcome === "win" ? "winning " : "losing "}
           trades in this period ({year})
@@ -2947,7 +2825,7 @@ function Holidays({
             Delete all trades
           </button>
         </div>
-        <p className={styles.hint}>Trades are saved in this browser only. Export a CSV to keep a backup.</p>
+        <p className={styles.hint}>Export a CSV to keep a copy of your trades.</p>
       </div>
     </section>
   );

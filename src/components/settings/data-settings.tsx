@@ -148,7 +148,7 @@ export function DataSettings() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card className="border-border bg-card">
         <CardHeader>
           <CardTitle>Data Export</CardTitle>
@@ -168,7 +168,7 @@ export function DataSettings() {
           </Button>
           <Button
             type="button"
-            className="gap-1.5 bg-indigo-600 hover:bg-indigo-600/90"
+            className="gap-1.5 bg-[#27594e] text-white hover:bg-[#204c42]"
             onClick={exportBackupJson}
           >
             <FileJson className="size-4" />
@@ -225,7 +225,7 @@ export function DataSettings() {
         </CardContent>
       </Card>
 
-      <Card className="border-rose-500/30 bg-card">
+      <Card className="border-rose-500/30 bg-card lg:col-span-2">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-rose-500">
             <AlertTriangle className="size-4" />

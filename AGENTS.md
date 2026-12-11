@@ -24,3 +24,11 @@ Key patterns:
 - Reference users with `auth.users(id)`; use `auth.uid()` in RLS policies.
 - For storage uploads, persist both the returned `url` and `key`.
 <!-- INSFORGE:END -->
+
+## GitHub and production deployment
+
+- Commit only when the user explicitly asks. Never commit or rsync `.env.local`.
+- For a requested GitHub push after an approved commit, check `git status` and push `main` with `git push -u origin main`. The origin is `https://github.com/NikunjPatel50/stockjournal.git`. Force-pushing to `main` requires an explicit user request.
+- Production releases use the VPS. From the project root, run `bash scripts/deploy-vps.sh`. A GitHub push alone does not deploy the site.
+- The script syncs the working tree to `root@195.35.7.208:/www/wwwroot/swingtradinglog/`, runs `npm ci` and the production build on the VPS, then restarts and saves the `swingtradinglog` PM2 process. Confirm the final login check reports HTTP 200.
+- For local development, run `npm run dev` to start Next.js and automatically open the database tunnel when needed. To start them separately, run `npm run db:tunnel:start` followed by `npm run dev:next`.

@@ -33,7 +33,7 @@ const accountNav = [
 ] as const;
 
 const SIDEBAR_INSET_SHELL =
-  "rounded-xl border border-border bg-card/60 shadow-sm ring-1 ring-border/50 dark:bg-card/35 dark:ring-border/70";
+  "rounded-xl border border-border bg-card text-foreground";
 
 function isActiveRoute(pathname: string, href: string) {
   if (pathname === href) return true;
@@ -44,7 +44,7 @@ function isActiveRoute(pathname: string, href: string) {
 
 function SidebarSectionLabel({ children }: { children: ReactNode }) {
   return (
-    <p className="px-2 pb-1.5 pt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
+    <p className="px-3 pb-2 text-xs font-medium text-slate-600 dark:text-slate-400">
       {children}
     </p>
   );
@@ -75,7 +75,10 @@ function NavContent({ pathnameOverride }: { pathnameOverride?: string }) {
     const active = listRef.current?.querySelector<HTMLElement>(
       '[aria-current="page"]'
     );
-    if (!active) return;
+    if (!active) {
+      setIndicator(null);
+      return;
+    }
     placeIndicator(active);
     const frame = requestAnimationFrame(() => setAnimateIndicator(true));
     return () => cancelAnimationFrame(frame);
@@ -95,8 +98,8 @@ function NavContent({ pathnameOverride }: { pathnameOverride?: string }) {
   ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
-      <div className="shrink-0 px-4 pb-3 pt-5">
+    <div className="flex h-full min-h-0 flex-col bg-slate-50 text-slate-900 dark:bg-[#192126] dark:text-slate-100">
+      <div className="shrink-0 px-5 py-5">
         <Link
           href={hrefFor("/dashboard")}
           className="flex items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring/50"
@@ -109,10 +112,10 @@ function NavContent({ pathnameOverride }: { pathnameOverride?: string }) {
             priority
           />
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+            <p className="truncate text-[15px] font-semibold tracking-tight text-slate-950 dark:text-white">
               SwingTradingLog
             </p>
-            <p className="truncate text-[11px] text-muted-foreground">
+            <p className="truncate text-[11px] text-slate-600 dark:text-slate-400">
               Trading journal
             </p>
           </div>
@@ -120,15 +123,15 @@ function NavContent({ pathnameOverride }: { pathnameOverride?: string }) {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
-        <div className={cn(SIDEBAR_INSET_SHELL, "shrink-0 bg-muted/45 p-2 dark:bg-muted/20")}>
-          <div ref={listRef} className="relative flex flex-col gap-4">
+        <div className="shrink-0 border-t border-slate-200 dark:border-white/10 py-4">
+          <div ref={listRef} className="relative isolate flex flex-col gap-5">
             {indicator ? (
               <span
                 aria-hidden
                 className={cn(
-                  "pointer-events-none absolute inset-x-0 rounded-xl border border-border/80 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_18px_-8px_rgba(15,23,42,0.18)] will-change-transform dark:shadow-[0_1px_2px_rgba(0,0,0,0.35),0_10px_22px_-10px_rgba(0,0,0,0.55)]",
+                  "pointer-events-none absolute inset-x-0 top-0 rounded-lg bg-[#27594e] dark:bg-[#193f36]",
                   animateIndicator &&
-                    "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                    "transition-transform duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
                 )}
                 style={{
                   height: indicator.height,
@@ -137,9 +140,9 @@ function NavContent({ pathnameOverride }: { pathnameOverride?: string }) {
               />
             ) : null}
             {navGroups.map((group) => (
-              <section key={group.label}>
+              <section key={group.label} className="border-slate-200 dark:border-white/10 [&+section]:border-t [&+section]:pt-4">
                 <SidebarSectionLabel>{group.label}</SidebarSectionLabel>
-                <nav className="space-y-1">
+                <nav aria-label={group.label} className="space-y-0.5">
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     const href = hrefFor(item.href);
@@ -148,29 +151,26 @@ function NavContent({ pathnameOverride }: { pathnameOverride?: string }) {
                       <Link
                         key={item.href}
                         href={href}
-                        onPointerDown={(event) => {
-                          onNavigate(href)(event);
-                          if (event.button === 0) placeIndicator(event.currentTarget);
-                        }}
+                        onClick={onNavigate(href)}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-300 ease-out",
+                          "group relative flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-300 motion-reduce:transition-none",
                           active
-                            ? "text-foreground"
-                            : "text-muted-foreground hover:bg-background/55 hover:text-foreground"
+                            ? "text-white focus-visible:ring-emerald-200"
+                            : "text-slate-700 hover:bg-slate-200/60 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
                         )}
                       >
                         <span
                           className={cn(
-                            "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent transition-colors duration-300 ease-out",
+                            "flex size-5 shrink-0 items-center justify-center transition-colors duration-150 motion-reduce:transition-none",
                             active
-                              ? "text-primary"
-                              : "bg-muted/30 text-muted-foreground group-hover:bg-muted/45 group-hover:text-foreground"
+                              ? "text-emerald-200"
+                              : "text-slate-500 group-hover:text-slate-800 dark:text-slate-400 dark:group-hover:text-slate-100"
                           )}
                         >
                           <Icon
-                            className="size-4"
-                            strokeWidth={active ? 2.25 : 2}
+                            className="size-[18px]"
+                            strokeWidth={1.75}
                           />
                         </span>
                         <span className="relative z-10 min-w-0 truncate">

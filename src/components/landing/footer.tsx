@@ -8,7 +8,6 @@ const columns = [
     links: [
       { label: "App preview", href: "/preview" },
       { label: "Pricing", href: "/pricing" },
-      { label: "Roadmap", href: "/roadmap" },
     ],
   },
   {

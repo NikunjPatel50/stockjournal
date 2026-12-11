@@ -109,9 +109,9 @@ function ChangeText({ value }: { value: number | null | undefined }) {
       decimals={2}
       roll={false}
       className={cn(
-        "font-medium",
-        up && "text-emerald-700 dark:text-emerald-400",
-        down && "text-rose-700 dark:text-rose-400",
+        "inline-block rounded px-1 py-0.5 font-medium",
+        up && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+        down && "bg-rose-500/10 text-rose-700 dark:text-rose-400",
         !up && !down && "text-muted-foreground"
       )}
     />
@@ -123,7 +123,7 @@ function MarketStatusDot({ open }: { open: boolean }) {
     <span
       className={cn(
         "size-1.5 shrink-0 rounded-full",
-        open ? "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.45)]" : "bg-muted-foreground/35"
+        open ? "bg-emerald-500" : "bg-muted-foreground/35"
       )}
       aria-hidden
     />
@@ -299,14 +299,12 @@ export function MarketIndicesPanel({
 
   return (
     <>
-      <section className={cn("flex min-h-0 flex-col", className)}>
-        <div className="flex items-center gap-2 border-b border-border/70 bg-muted/20 px-2.5 py-2">
-          <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/85">
-            Markets
-          </span>
+      <section className={cn("flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card", className)}>
+        <div className="flex items-center gap-2 bg-[#27594e] px-3 py-3 text-white dark:bg-[#193f36]">
+          <h2 className="shrink-0 text-sm font-semibold">Markets</h2>
           <span
             className={cn(
-              "ml-auto shrink-0 rounded-md border border-border/60 bg-background/50 px-1.5 py-0.5 text-[9px] font-medium tabular-nums text-muted-foreground",
+              "ml-auto shrink-0 text-[11px] font-medium tabular-nums text-emerald-50",
               NUMERIC_DISPLAY_CLASS
             )}
           >
@@ -316,7 +314,7 @@ export function MarketIndicesPanel({
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="size-7 shrink-0 rounded-md text-muted-foreground hover:bg-background/60 hover:text-foreground"
+            className="size-7 shrink-0 rounded-md border border-white/25 text-white hover:bg-white/15 hover:text-white focus-visible:ring-white"
             aria-label="Expand markets table"
             title="View detailed markets table"
             onClick={(event) => {
@@ -338,18 +336,18 @@ export function MarketIndicesPanel({
           <div className="relative min-h-0 flex flex-col">
             <div
               className={cn(
-                "sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 border-b border-border/50 bg-card/80 px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/70 backdrop-blur-sm",
+                "grid grid-cols-[minmax(0,1fr)_4rem_3.5rem] items-center gap-x-2 border-b border-border/60 px-3 py-2 text-[10px] font-medium text-muted-foreground",
                 NUMERIC_DISPLAY_CLASS
               )}
             >
               <span>Index</span>
               <span className="text-right">Last</span>
-              <span className="w-[3.25rem] text-right">Chg</span>
+              <span className="text-right">Change</span>
             </div>
 
             <ul
               className={cn(
-                "min-h-0 space-y-px px-1.5 py-1",
+                "min-h-0 divide-y divide-border/45",
                 scrollable
                   ? "max-h-[min(38vh,15.5rem)] overflow-y-auto overscroll-contain"
                   : "max-lg:max-h-[min(40vh,22rem)] max-lg:overflow-y-auto",
@@ -370,10 +368,10 @@ export function MarketIndicesPanel({
                   <li
                     key={index.id}
                     className={cn(
-                      "rounded-md px-1.5 py-1.5 transition-colors",
+                      "px-3 py-2 transition-colors",
                       isActive
                         ? "bg-primary/5 ring-1 ring-inset ring-primary/20"
-                        : "even:bg-muted/15 hover:bg-muted/35"
+                        : "hover:bg-muted/35"
                     )}
                     onMouseEnter={(event) => {
                       if (!isCompact) openOhlc(index.id, event.currentTarget);
@@ -383,16 +381,15 @@ export function MarketIndicesPanel({
                       if (isCompact) openOhlc(index.id, event.currentTarget);
                     }}
                   >
-                    <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2">
+                    <div className="grid grid-cols-[minmax(0,1fr)_4rem_3.5rem] items-center gap-x-2">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <MarketStatusDot open={marketOpen} />
-                        <span className="min-w-0 truncate text-[11px] leading-none">
-                          <span className="font-medium text-foreground">
+                        <span className="min-w-0 text-xs leading-tight">
+                          <span className="block truncate font-medium text-foreground">
                             {index.label}
                           </span>
-                          <span className="text-muted-foreground">
-                            {" "}
-                            · {regionCode}
+                          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                            {regionCode}
                           </span>
                         </span>
                       </div>
@@ -424,7 +421,7 @@ export function MarketIndicesPanel({
 
                       <div
                         className={cn(
-                          "w-[3.25rem] text-right text-[11px]",
+                          "text-right text-[11px]",
                           NUMERIC_DISPLAY_CLASS
                         )}
                       >
@@ -451,12 +448,6 @@ export function MarketIndicesPanel({
                 );
               })}
             </ul>
-            {scrollable ? (
-              <div
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-card/90 to-transparent"
-                aria-hidden
-              />
-            ) : null}
           </div>
         )}
       </section>

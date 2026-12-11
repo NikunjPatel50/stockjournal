@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CheckCircle2, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowUpRight, CheckCircle2, Loader2 } from "lucide-react";
 import { submitFeatureRequestAction } from "@/app/actions/feedback";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -22,6 +21,7 @@ export function FeedbackFeaturePanel({
   className,
 }: FeedbackFeaturePanelProps) {
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [pending, startTransition] = useTransition();
   const atLimit = message.length >= FEEDBACK_MAX_CHARS;
@@ -29,20 +29,27 @@ export function FeedbackFeaturePanel({
   function onSubmit(event: React.FormEvent) {
     event.preventDefault();
 
+    if (message.trim().length < 5) {
+      setError("Please enter at least 5 characters.");
+      return;
+    }
+    setError("");
     startTransition(async () => {
-      const result = await submitFeatureRequestAction({
-        message,
-        email: defaultEmail,
-        name: defaultName,
-      });
-
-      if (result.ok) {
-        setMessage("");
-        setSubmitted(true);
-        return;
+      try {
+        const result = await submitFeatureRequestAction({
+          message,
+          email: defaultEmail,
+          name: defaultName,
+        });
+        if (result.ok) {
+          setMessage("");
+          setSubmitted(true);
+        } else {
+          setError(result.error ?? "Please try again.");
+        }
+      } catch {
+        setError("We couldn’t confirm delivery. Please check your connection and try again.");
       }
-
-      toast.error(result.error ?? "Something went wrong. Please try again.");
     });
   }
 
@@ -50,7 +57,7 @@ export function FeedbackFeaturePanel({
     return (
       <div
         className={cn(
-          "flex flex-col items-center justify-center rounded-xl border border-border bg-muted/30 px-6 py-12 text-center shadow-sm ring-1 ring-border/60 sm:py-14 dark:ring-border/85",
+          "flex min-h-72 flex-col items-center justify-center px-6 py-10 text-center",
           className
         )}
       >
@@ -61,11 +68,10 @@ export function FeedbackFeaturePanel({
           />
         </div>
         <h2 className="mt-5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          Thank you
+          Feedback received
         </h2>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-          Your idea is in our inbox. We genuinely read every submission — it
-          helps shape what we build next for swing traders like you.
+          Thank you for sharing your idea with the team.
         </p>
         <Button
           type="button"
@@ -80,10 +86,10 @@ export function FeedbackFeaturePanel({
   }
 
   return (
-    <form onSubmit={onSubmit} className={cn("flex flex-col", className)}>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="feature-request" className="text-sm font-medium">
-          What should we build or improve?
+    <form onSubmit={onSubmit} className={cn("flex min-w-0 flex-col gap-5 p-5 sm:p-8", className)}>
+      <div className="flex flex-col gap-2 lg:flex-1">
+        <Label htmlFor="feature-request" className="text-lg font-semibold tracking-tight">
+          Your feedback
         </Label>
         <Textarea
           id="feature-request"
@@ -91,20 +97,22 @@ export function FeedbackFeaturePanel({
           required
           value={message}
           maxLength={FEEDBACK_MAX_CHARS}
-          onChange={(e) =>
-            setMessage(e.target.value.slice(0, FEEDBACK_MAX_CHARS))
-          }
-          placeholder="e.g. Broker import, options journal fields, mobile alerts for overnight exposure…"
+          aria-describedby="feedback-guidance"
+          onChange={(e) => {
+            setMessage(e.target.value);
+            setError("");
+          }}
+          placeholder="Describe your idea or the workflow you’d like to improve…"
           className={cn(
-            "field-sizing-fixed min-h-[10rem] w-full resize-y rounded-lg border-border bg-background px-3 py-3 text-base leading-relaxed shadow-none",
+            "field-sizing-fixed min-h-[10rem] w-full resize-y rounded-xl border-border bg-muted/20 px-4 py-4 text-base leading-relaxed shadow-none",
             "sm:min-h-[11rem] sm:text-sm",
-            "md:min-h-[14rem]"
+            "md:min-h-[14rem] lg:flex-1"
           )}
           disabled={pending}
         />
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <p className="text-xs text-muted-foreground">
-            Be as specific as you like. We read every submission.
+          <p id="feedback-guidance" className="text-xs text-muted-foreground">
+            At least 5 characters.
           </p>
           <p
             className={cn(
@@ -112,7 +120,7 @@ export function FeedbackFeaturePanel({
               NUMERIC_CLASS,
               atLimit && "text-amber-600 dark:text-amber-500"
             )}
-            aria-live="polite"
+            aria-label="Character count"
           >
             {message.length.toLocaleString()} /{" "}
             {FEEDBACK_MAX_CHARS.toLocaleString()}
@@ -120,10 +128,15 @@ export function FeedbackFeaturePanel({
         </div>
       </div>
 
-      <div className="mt-4 flex shrink-0 justify-stretch border-t border-border pt-4 sm:justify-end">
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <div className="flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">Sending as</p>
+          <p className="break-words text-sm font-medium">{defaultEmail || "Account email unavailable"}</p>
+        </div>
         <Button
           type="submit"
-          className="h-11 w-full bg-emerald-600 px-5 text-white hover:bg-emerald-500 sm:h-10 sm:w-auto"
+          className="h-11 w-full shrink-0 bg-[#27594e] px-5 text-white hover:bg-[#204b41] sm:h-10 sm:w-auto"
           disabled={pending || !defaultEmail}
         >
           {pending ? (
@@ -132,7 +145,7 @@ export function FeedbackFeaturePanel({
               Sending…
             </>
           ) : (
-            "Send feedback"
+            <>Send feedback <ArrowUpRight className="size-4" aria-hidden /></>
           )}
         </Button>
       </div>

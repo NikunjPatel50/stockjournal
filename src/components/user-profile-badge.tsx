@@ -41,30 +41,31 @@ export function UserProfileBadge({
       <DropdownMenu>
         <DropdownMenuTrigger
           className={cn(
-            "group inline-flex items-center outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50",
+            "group inline-flex items-center outline-none transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-emerald-600/25 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 active:bg-muted",
             compact
-              ? "size-8 shrink-0 justify-center rounded-lg border border-border bg-card p-0"
-              : "h-9 max-w-[min(100%,11rem)] gap-2 rounded-lg border border-border bg-card px-2 py-0 text-left sm:max-w-[200px]",
+              ? "size-9 shrink-0 justify-center rounded-xl border border-border/80 bg-card/90 p-0 shadow-sm"
+              : "h-11 max-w-[min(100%,13rem)] gap-2.5 rounded-xl border border-border/80 bg-card/90 px-2.5 py-0 text-left shadow-sm sm:max-w-[220px]",
             fullWidth && "flex w-full max-w-none",
             className
           )}
+          aria-label={compact ? `Open profile menu, ${displayName}` : undefined}
         >
-          <Avatar className={cn("shrink-0", compact ? "size-7" : "size-6")}>
-            <AvatarFallback className="bg-emerald-500/15 text-[10px] font-semibold text-emerald-500">
+          <Avatar className={cn("shrink-0", compact ? "size-7" : "size-8")}>
+            <AvatarFallback className="bg-emerald-800 text-[11px] font-semibold tracking-wide text-white dark:bg-emerald-200 dark:text-emerald-950">
               {settings.profile.initials}
             </AvatarFallback>
           </Avatar>
           {!compact ? (
             <>
-              <div className="min-w-0 flex-1 leading-none">
-                <p className="truncate text-[11px] font-medium text-foreground">
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate text-xs font-medium text-foreground">
                   {displayName}
                 </p>
-                <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                   {displayHandle}
                 </p>
               </div>
-              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-popup-open:rotate-180" />
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground/80 transition-transform duration-150 group-data-popup-open:rotate-180" />
             </>
           ) : null}
         </DropdownMenuTrigger>

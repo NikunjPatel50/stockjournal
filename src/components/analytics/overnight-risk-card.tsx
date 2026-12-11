@@ -100,7 +100,7 @@ function MetricCell({
   valueClassName?: string;
 }) {
   return (
-    <div className="min-w-0 bg-card px-3.5 py-2.5">
+    <div className="min-w-0 px-3 py-3">
       <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
         {label}
       </p>
@@ -324,8 +324,8 @@ function ExposureChartPanel({
   );
 
   return (
-    <div className="grid grid-cols-1 items-center gap-4 pt-1 sm:grid-cols-[190px_minmax(0,1fr)] sm:gap-5">
-      <div className="relative mx-auto aspect-square w-full max-w-[190px] shrink-0">
+    <div className="grid grid-cols-1 items-center gap-4 pt-1 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-5">
+      <div className="relative mx-auto aspect-square w-full max-w-[150px] shrink-0">
         <ChartContainer
           config={chartConfig}
           initialDimension={{ width: 190, height: 190 }}
@@ -373,7 +373,7 @@ function ExposureChartPanel({
               data={chartData}
               dataKey="value"
               nameKey="name"
-              innerRadius="65%"
+              innerRadius="77%"
               outerRadius="89%"
               stroke="none"
               paddingAngle={chartData.length > 1 ? 3 : 0}
@@ -451,7 +451,7 @@ function ExposureChartPanel({
           <span>Position breakdown</span>
           <span>Notional · Share</span>
         </div>
-        <div className="max-h-[216px] divide-y divide-border/50 overflow-y-auto rounded-lg border border-border/80 bg-muted/10">
+        <div className="max-h-[216px] divide-y divide-border/50 overflow-y-auto border-y border-border/70">
           {rows.map((row) => {
             const isActive = activeId === row.id;
             return (
@@ -576,7 +576,7 @@ export function OvernightRiskCard({
       className={className}
       bodyClassName="flex flex-col gap-4 p-4 sm:p-5"
     >
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border/80 bg-border/70 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/30 p-1 sm:grid-cols-4 [&>:first-child]:rounded-lg [&>:first-child]:bg-[#133e35] [&>:first-child_p]:text-emerald-50 [&>:first-child_span]:text-emerald-50">
         <MetricCell
           label="Total exposure"
           value={formatMoney(summary.totalExposed, false, currency)}
